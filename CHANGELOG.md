@@ -1,5 +1,31 @@
 # Changelog
 
+## 3.0.1 (2026-12-20)
+
+- **Editor drawing fixes from the 3.0.0 screenshot review.**
+  The canvas now honours the plan `swing` field, as the
+  renderer always has: `swing: "none"` openings (the sample's
+  14 ft Great Room passage, 16 ft garage door, and 3 ft
+  Kitchen/Hall passage) draw as an opening only, with no leaf
+  or arc, instead of a leaf as long as the opening. Imported
+  doors without editor metadata derive their hinge and leaf
+  side from `swing` and the listing room (hinge at the
+  minimum-coordinate endpoint, leaf into the room for `"in"`,
+  away for `"out"`), so leaves and arcs land in the correct
+  room instead of crossing walls; paired-door dedupe keeps
+  one consistent side, editor metadata still wins on round
+  trips, and the door hit test now follows the drawn leaf.
+- **Room names are drawn** centred in each room rect,
+  shrinking to fit narrow rooms and sitting above the
+  dimension pair when Show Dimensions is on. Previously the
+  name was stored and exported but never painted.
+- **Toolbar widened from 104px to 124px** so the Plan button
+  labels (Export JSON, Export YAML) sit inside their buttons
+  instead of spilling past both edges; button text may also
+  wrap as a backstop.
+- Plan format v1, the schema, and the Python renderer are
+  unchanged.
+
 ## 3.0.0 (2026-12-19)
 
 - **The editor is now React + TypeScript, built with Vite.**

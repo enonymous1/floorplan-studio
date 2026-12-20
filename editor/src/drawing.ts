@@ -5,7 +5,7 @@
 // returns the dimension hit boxes it painted, which the caller
 // keeps for double-click dimension editing.
 import { PIXELS_PER_FOOT } from './plan';
-import type { EditorObject, RectLike, SegmentLike } from './plan';
+import type { EditorObject, RectLike, RoomObject, SegmentLike } from './plan';
 import {
   HANDLE_SIZE, getLabelHandlesPos, getRotationHandlePos, getSnappedCoordinates, snapToGrid,
 } from './utils';
@@ -259,6 +259,7 @@ export function drawObject(ctx: Ctx, obj: EditorObject, scene: Scene): void {
       ctx.strokeStyle = palette.room;
       ctx.lineWidth = 3;
       ctx.strokeRect(obj.x, obj.y, obj.w, obj.h);
+      if (obj.name) drawRoomName(ctx, obj, scene);
       break;
     case 'door': {
       const hingeX = obj.hingeAtStart === false ? obj.x2 : obj.x1;
@@ -274,7 +275,12 @@ export function drawObject(ctx: Ctx, obj: EditorObject, scene: Scene): void {
       ctx.lineTo(obj.x2, obj.y2);
       ctx.stroke();
       ctx.setLineDash([]);
-      if (len === 0) break;
+      // Swing "none" is an open passageway (or a garage door):
+      // the dashed segment marking the opening is the whole
+      // drawing, exactly as the renderer treats it. Drawing a
+      // leaf and arc here gave the sample's 14 ft passage and
+      // 16 ft garage opening a leaf as long as the opening.
+      if (len === 0 || obj.swing === 'none') break;
       const vecX = latchX - hingeX;
       const vecY = latchY - hingeY;
       const endPointX = hingeX - vecY * (obj.swingDirection || 1);
@@ -317,6 +323,50 @@ export function drawObject(ctx: Ctx, obj: EditorObject, scene: Scene): void {
       drawDimensionLine(ctx, scene, obj.x1, obj.y1, obj.x2, obj.y2, obj.dist);
       break;
   }
+}
+
+// Room name, centred in the rect. The dimension pair (Show
+// Dimensions, or the selection details) is painted at the rect
+// centre, width above the centre line and height below it, so
+// when either is showing the name sits one line above the pair
+// instead of on top of it. The font shrinks to fit narrow rooms
+// (the sample Hall is 4 ft wide) and tiny user-drawn rects get
+// no name rather than a spill.
+function drawRoomName(ctx: Ctx, obj: RoomObject, scene: Scene): void {
+  const { palette, view } = scene;
+  const name = obj.name ?? '';
+  if (!name || obj.w < 2 * PIXELS_PER_FOOT || obj.h < 1.5 * PIXELS_PER_FOOT) return;
+  const dimsShowing = scene.showAllDimensions || scene.selected === obj;
+  // Screen-constant up to a cap in world units: at fit-to-phone
+  // zoom (15%) an uncapped name is wider than its room and
+  // spills across walls, so past the cap the name scales with
+  // the plan and drops out when it would render under 8px.
+  let fontSize = Math.min(15 / view.scale, 18);
+  if (fontSize * view.scale < 8) return;
+  ctx.save();
+  ctx.font = `600 ${fontSize}px Inter`;
+  const maxWidth = obj.w - 8;
+  const textWidth = ctx.measureText(name).width;
+  if (textWidth > maxWidth) {
+    fontSize *= maxWidth / textWidth;
+    if (fontSize * view.scale < 8) {
+      ctx.restore();
+      return;
+    }
+    ctx.font = `600 ${fontSize}px Inter`;
+  }
+  ctx.fillStyle = palette.label;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const centreY = obj.y + obj.h / 2;
+  // Dimension text is 14/scale tall with its width line ending
+  // just above the centre; clear it by one name line, but never
+  // push the name out of a short rect.
+  const nameY = dimsShowing
+    ? Math.max(obj.y + fontSize / 2 + 2, centreY - 27 / view.scale)
+    : centreY;
+  ctx.fillText(name, obj.x + obj.w / 2, nameY);
+  ctx.restore();
 }
 
 function drawStairs(ctx: Ctx, obj: RectLike, scene: Scene): void {

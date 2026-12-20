@@ -17,7 +17,11 @@
 // and rendered as plain segments. Editor-only door fields
 // (swingDirection / hingeAtStart) ride along under `editor` so an
 // export -> import round trip restores them exactly; the renderer
-// ignores them and uses `swing` ("in" by default) instead.
+// ignores them and uses `swing` ("in" by default) instead. When a
+// plan carries no `editor` metadata (hand-written plans, the bundled
+// sample), import derives hinge and leaf side from `swing` and the
+// listing room, mirroring the renderer's convention, so the canvas
+// leaf and arc land in the same room the renderer draws them in.
 
 export const PIXELS_PER_FOOT = 20;
 export const PLAN_VERSION = 1;
@@ -342,6 +346,95 @@ export function editorObjectsToPlan(
   return plan;
 }
 
+// Derive the editor hinge/swing fields for an imported door that
+// carries no `editor` metadata, following the renderer (room.py
+// _draw_doors): the hinge is the minimum-coordinate endpoint of the
+// segment (left end horizontal, bottom end vertical), and the leaf
+// sweeps into the listing room for swing "in" (the default), away
+// from it for "out". A standalone opening has no room; there the
+// renderer hinges at the first endpoint and swings the arc to the
+// left of the segment direction for "in", the right for "out".
+// Returns null when there is nothing to derive (swing "none", or a
+// room door that lies on no edge of its listing room), leaving the
+// caller's defaults in place. All geometry here is plan feet; the
+// final sign is resolved in canvas pixels, where drawing.ts draws
+// the leaf as (-vecY, vecX) * swingDirection from the hinge.
+function deriveDoorSwing(
+  room: PlanRoom | null,
+  door: PlanOpening,
+): { swingDirection: number; hingeAtStart: boolean } | null {
+  const swing = door.swing ?? 'in';
+  if (swing === 'none') return null;
+  const [[x1, y1], [x2, y2]] = door.pos;
+  const horizontal = Math.abs(y1 - y2) < 1e-9;
+  const vertical = Math.abs(x1 - x2) < 1e-9;
+  if (!horizontal && !vertical) return null;
+  const lengthFt = Math.hypot(x2 - x1, y2 - y1);
+  if (lengthFt === 0) return null;
+
+  let hinge: Point;
+  let leafDir: Point; // unit vector in plan feet, hinge -> leaf tip
+  if (room === null) {
+    hinge = [x1, y1];
+    const dir: Point = [(x2 - x1) / lengthFt, (y2 - y1) / lengthFt];
+    // Left of the direction in plan coords (y up) is (-dirY, dirX).
+    leafDir = swing === 'in' ? [-dir[1], dir[0]] : [dir[1], -dir[0]];
+  } else {
+    const [rx, ry, rw, rh] = room.rect;
+    let interior: Point; // unit vector from the wall into the room
+    if (horizontal) {
+      if (Math.abs(y1 - ry) <= TOLERANCE_FT) interior = [0, 1];
+      else if (Math.abs(y1 - (ry + rh)) <= TOLERANCE_FT) interior = [0, -1];
+      else return null;
+      hinge = x1 <= x2 ? [x1, y1] : [x2, y2];
+    } else {
+      if (Math.abs(x1 - rx) <= TOLERANCE_FT) interior = [1, 0];
+      else if (Math.abs(x1 - (rx + rw)) <= TOLERANCE_FT) interior = [-1, 0];
+      else return null;
+      hinge = y1 <= y2 ? [x1, y1] : [x2, y2];
+    }
+    leafDir = swing === 'in' ? interior : [-interior[0], -interior[1]];
+  }
+
+  const latch: Point = hinge[0] === x1 && hinge[1] === y1 ? [x2, y2] : [x1, y1];
+  const leafTip: Point = [hinge[0] + leafDir[0] * lengthFt, hinge[1] + leafDir[1] * lengthFt];
+  // Resolve the sign in canvas pixels (scale 1, Y flipped), matching
+  // the leaf formula in drawing.ts.
+  const hingePx = ftToPx(hinge[0], hinge[1], 1);
+  const latchPx = ftToPx(latch[0], latch[1], 1);
+  const leafPx = ftToPx(leafTip[0], leafTip[1], 1);
+  const vecX = latchPx[0] - hingePx[0];
+  const vecY = latchPx[1] - hingePx[1];
+  const dot = (-vecY) * (leafPx[0] - hingePx[0]) + vecX * (leafPx[1] - hingePx[1]);
+  return {
+    swingDirection: dot < 0 ? -1 : 1,
+    hingeAtStart: hinge[0] === x1 && hinge[1] === y1,
+  };
+}
+
+function importedDoorObject(
+  room: PlanRoom | null,
+  door: PlanOpening,
+  pixelsPerFoot: number,
+): DoorObject {
+  const [[x1, y1], [x2, y2]] = segmentFtToPx(door.pos, pixelsPerFoot);
+  const doorObj: DoorObject = { type: 'door', x1, y1, x2, y2, swingDirection: 1, hingeAtStart: true };
+  if (door.editor) {
+    // Editor metadata is authoritative: an export -> import round
+    // trip restores the exact hinge and leaf side the user set.
+    if (door.editor.swingDirection !== undefined) doorObj.swingDirection = door.editor.swingDirection;
+    if (door.editor.hingeAtStart !== undefined) doorObj.hingeAtStart = door.editor.hingeAtStart;
+  } else {
+    const derived = deriveDoorSwing(room, door);
+    if (derived) {
+      doorObj.swingDirection = derived.swingDirection;
+      doorObj.hingeAtStart = derived.hingeAtStart;
+    }
+  }
+  if (door.swing !== undefined) doorObj.swing = door.swing;
+  return doorObj;
+}
+
 export interface PlanToEditorResult {
   objects: EditorObject[];
   boundary: Point[] | null;
@@ -364,7 +457,10 @@ export function planToEditorObjects(
   // put two identical objects on the canvas at the same spot,
   // and exporting then listed the door twice in the first
   // room and not at all in the second. The first listing
-  // wins; its swing is the one the canvas object carries.
+  // wins; its swing is the one the canvas object carries, and
+  // the leaf side is derived from that listing. The paired
+  // listing's opposite swing describes the same physical leaf
+  // side from the other room, so the choice is consistent.
   const seenSegments = new Set<string>();
   const isNewSegment = (type: string, x1: number, y1: number, x2: number, y2: number) => {
     const key = `${type}:${x1},${y1},${x2},${y2}`;
@@ -380,13 +476,7 @@ export function planToEditorObjects(
     for (const door of room.doors || []) {
       const [[x1, y1], [x2, y2]] = segmentFtToPx(door.pos, pixelsPerFoot);
       if (!isNewSegment('door', x1, y1, x2, y2)) continue;
-      const doorObj: DoorObject = { type: 'door', x1, y1, x2, y2, swingDirection: 1, hingeAtStart: true };
-      if (door.editor) {
-        if (door.editor.swingDirection !== undefined) doorObj.swingDirection = door.editor.swingDirection;
-        if (door.editor.hingeAtStart !== undefined) doorObj.hingeAtStart = door.editor.hingeAtStart;
-      }
-      if (door.swing !== undefined) doorObj.swing = door.swing;
-      objects.push(doorObj);
+      objects.push(importedDoorObject(room, door, pixelsPerFoot));
     }
     for (const win of room.windows || []) {
       const [[x1, y1], [x2, y2]] = segmentFtToPx(win.pos, pixelsPerFoot);
@@ -402,13 +492,7 @@ export function planToEditorObjects(
     const [[x1, y1], [x2, y2]] = segmentFtToPx(opening.pos, pixelsPerFoot);
     if (opening.kind === 'door') {
       if (!isNewSegment('door', x1, y1, x2, y2)) continue;
-      const doorObj: DoorObject = { type: 'door', x1, y1, x2, y2, swingDirection: 1, hingeAtStart: true };
-      if (opening.editor) {
-        if (opening.editor.swingDirection !== undefined) doorObj.swingDirection = opening.editor.swingDirection;
-        if (opening.editor.hingeAtStart !== undefined) doorObj.hingeAtStart = opening.editor.hingeAtStart;
-      }
-      if (opening.swing !== undefined) doorObj.swing = opening.swing;
-      objects.push(doorObj);
+      objects.push(importedDoorObject(null, opening, pixelsPerFoot));
     } else {
       if (!isNewSegment('window', x1, y1, x2, y2)) continue;
       objects.push({ type: 'window', x1, y1, x2, y2 });

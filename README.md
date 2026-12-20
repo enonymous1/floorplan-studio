@@ -44,7 +44,9 @@ page-section diagram in the same directory.
 The plan format (version 1) is feet, origin bottom-left, y
 increasing upwards. Rooms are `[x, y, width, height]`; doors and
 windows are axis-aligned `pos: [[x1, y1], [x2, y2]]` segments
-with an optional `swing` of `"in"` or `"out"`. See
+with an optional `swing` of `"in"`, `"out"`, or `"none"` (an
+open passageway with no leaf or arc, honoured by both the
+editor canvas and the renderer). See
 [Plan format](#plan-format) for the full shape.
 
 ## Prerequisites
@@ -506,4 +508,9 @@ hunting down an example file first. Version 3.0.0 rewrites
 the editor in React and TypeScript (Vite build, reducer
 state, typed plan conversion, Light/Dark/Auto themes) with
 the canvas still imperative and the plan format and Python
-renderer unchanged.
+renderer unchanged. Version 3.0.1 fixes the editor drawing
+found in the 3.0.0 screenshot review: `swing: "none"`
+passages draw as openings with no leaf or arc, imported
+door leaves land in the room their `swing` names, room
+names are painted in their rects, and the toolbar is wide
+enough for its button labels.

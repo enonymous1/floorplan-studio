@@ -118,14 +118,24 @@ export function isPointOnObject(
     case 'window':
       return pointToSegmentDistance(x, y, obj.x1, obj.y1, obj.x2, obj.y2) < tolerance;
     case 'door': {
+      if (pointToSegmentDistance(x, y, obj.x1, obj.y1, obj.x2, obj.y2) < tolerance) {
+        return true;
+      }
+      // Swing "none" draws no leaf, so there is no leaf to click.
+      if (obj.swing === 'none') return false;
       const hingeX = obj.hingeAtStart === false ? obj.x2 : obj.x1;
       const hingeY = obj.hingeAtStart === false ? obj.y2 : obj.y1;
-      const len = Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1);
-      const angle = Math.atan2(obj.y2 - obj.y1, obj.x2 - obj.x1);
-      const endPointX = hingeX + len * Math.cos(angle - (Math.PI / 2) * (obj.swingDirection || 1));
-      const endPointY = hingeY + len * Math.sin(angle - (Math.PI / 2) * (obj.swingDirection || 1));
-      return pointToSegmentDistance(x, y, obj.x1, obj.y1, obj.x2, obj.y2) < tolerance
-        || pointToSegmentDistance(x, y, hingeX, hingeY, endPointX, endPointY) < tolerance;
+      const latchX = obj.hingeAtStart === false ? obj.x1 : obj.x2;
+      const latchY = obj.hingeAtStart === false ? obj.y1 : obj.y2;
+      // Same leaf endpoint drawing.ts paints: the hinge-to-latch
+      // vector rotated a quarter turn by swingDirection. The old
+      // angle arithmetic put the clickable leaf on the opposite
+      // side from the drawn one.
+      const vecX = latchX - hingeX;
+      const vecY = latchY - hingeY;
+      const endPointX = hingeX - vecY * (obj.swingDirection || 1);
+      const endPointY = hingeY + vecX * (obj.swingDirection || 1);
+      return pointToSegmentDistance(x, y, hingeX, hingeY, endPointX, endPointY) < tolerance;
     }
     case 'stairs':
     case 'road':

@@ -135,6 +135,150 @@ describe('plan conversion', () => {
     expect(validatePlan(sideways).some((e) => e.includes('swing'))).toBe(true);
   });
 
+  // Leaf tip in plan feet, computed the way drawing.ts paints it:
+  // hinge plus the hinge-to-latch vector rotated by swingDirection,
+  // converted back through the Y flip. This is the room-side check:
+  // the tip must land in the room the swing value names.
+  const leafTipFt = (door: DoorObject): [number, number] => {
+    const hinge = door.hingeAtStart === false ? [door.x2, door.y2] : [door.x1, door.y1];
+    const latch = door.hingeAtStart === false ? [door.x1, door.y1] : [door.x2, door.y2];
+    const vecX = latch[0]! - hinge[0]!;
+    const vecY = latch[1]! - hinge[1]!;
+    const tipPx = [
+      hinge[0]! - vecY * door.swingDirection,
+      hinge[1]! + vecX * door.swingDirection,
+    ];
+    return [tipPx[0]! / 20, -tipPx[1]! / 20];
+  };
+  const onlyDoor = (plan: Plan): DoorObject => {
+    const doors = planToEditorObjects(plan).objects
+      .filter((o): o is DoorObject => o.type === 'door');
+    expect(doors).toHaveLength(1);
+    return doors[0]!;
+  };
+
+  test('swing none imports as a passage and exports back as swing none', () => {
+    const plan: Plan = {
+      version: 1,
+      rooms: [{
+        name: 'Garage', rect: [0, 0, 24, 24],
+        doors: [{ pos: [[4, 0], [20, 0]], swing: 'none' }],
+      }],
+    };
+    const door = onlyDoor(plan);
+    expect(door.swing).toBe('none');
+    const back = editorObjectsToPlan(planToEditorObjects(plan).objects);
+    expect(back.rooms[0]?.doors?.[0]?.swing).toBe('none');
+    expect(back.rooms[0]?.doors?.[0]?.pos).toEqual([[4, 0], [20, 0]]);
+  });
+
+  test('horizontal door leaf side derives from swing in/out', () => {
+    const roomIn: Plan = {
+      version: 1,
+      rooms: [{ name: 'R', rect: [0, 0, 20, 15], doors: [{ pos: [[10, 0], [13, 0]], swing: 'in' }] }],
+    };
+    // Bottom wall, swing in: hinge at the left end, leaf north
+    // into the room, matching the renderer.
+    expect(leafTipFt(onlyDoor(roomIn))).toEqual([10, 3]);
+    const roomOut: Plan = {
+      version: 1,
+      rooms: [{ name: 'R', rect: [0, 0, 20, 15], doors: [{ pos: [[10, 0], [13, 0]], swing: 'out' }] }],
+    };
+    expect(leafTipFt(onlyDoor(roomOut))).toEqual([10, -3]);
+    // Top wall, endpoints listed right-to-left: hinge is still
+    // the minimum-coordinate (left) end, leaf south into the room.
+    const topIn: Plan = {
+      version: 1,
+      rooms: [{ name: 'R', rect: [0, 0, 20, 15], doors: [{ pos: [[13, 15], [10, 15]], swing: 'in' }] }],
+    };
+    const topDoor = onlyDoor(topIn);
+    expect(topDoor.hingeAtStart).toBe(false);
+    expect(leafTipFt(topDoor)).toEqual([10, 12]);
+    // No swing field defaults to "in", as in the renderer.
+    const noSwing: Plan = {
+      version: 1,
+      rooms: [{ name: 'R', rect: [0, 0, 20, 15], doors: [{ pos: [[10, 0], [13, 0]] }] }],
+    };
+    expect(leafTipFt(onlyDoor(noSwing))).toEqual([10, 3]);
+  });
+
+  test('vertical door leaf side derives from swing in/out', () => {
+    const leftIn: Plan = {
+      version: 1,
+      rooms: [{ name: 'R', rect: [0, 0, 20, 15], doors: [{ pos: [[0, 4], [0, 7]], swing: 'in' }] }],
+    };
+    // Left wall, swing in: hinge at the bottom end, leaf east.
+    expect(leafTipFt(onlyDoor(leftIn))).toEqual([3, 4]);
+    const rightIn: Plan = {
+      version: 1,
+      rooms: [{ name: 'R', rect: [0, 0, 20, 15], doors: [{ pos: [[20, 4], [20, 7]], swing: 'in' }] }],
+    };
+    expect(leafTipFt(onlyDoor(rightIn))).toEqual([17, 4]);
+    // Right wall listed top-to-bottom, swing out: hinge is still
+    // the bottom end, leaf east away from the room.
+    const rightOut: Plan = {
+      version: 1,
+      rooms: [{ name: 'R', rect: [0, 0, 20, 15], doors: [{ pos: [[20, 7], [20, 4]], swing: 'out' }] }],
+    };
+    const door = onlyDoor(rightOut);
+    expect(door.hingeAtStart).toBe(false);
+    expect(leafTipFt(door)).toEqual([23, 4]);
+  });
+
+  test('paired door dedupe keeps one consistent leaf side either order', () => {
+    // A (west) lists swing in, B (east) lists swing out: both
+    // describe a leaf sweeping into A. Whichever listing wins
+    // the dedupe, the physical leaf must be the same.
+    const aFirst: Plan = {
+      version: 1,
+      rooms: [
+        { name: 'A', rect: [0, 0, 10, 10], doors: [{ pos: [[10, 4], [10, 7]], swing: 'in' }] },
+        { name: 'B', rect: [10, 0, 10, 10], doors: [{ pos: [[10, 4], [10, 7]], swing: 'out' }] },
+      ],
+    };
+    const bFirst: Plan = {
+      version: 1,
+      rooms: [
+        { name: 'B', rect: [10, 0, 10, 10], doors: [{ pos: [[10, 4], [10, 7]], swing: 'out' }] },
+        { name: 'A', rect: [0, 0, 10, 10], doors: [{ pos: [[10, 4], [10, 7]], swing: 'in' }] },
+      ],
+    };
+    expect(leafTipFt(onlyDoor(aFirst))).toEqual([7, 4]);
+    expect(leafTipFt(onlyDoor(bFirst))).toEqual([7, 4]);
+  });
+
+  test('editor metadata stays authoritative over swing derivation', () => {
+    // Derivation would put this bottom-wall leaf north (swing
+    // in); the stored editor fields say the user flipped it, and
+    // the round trip must keep the user's setting.
+    const plan: Plan = {
+      version: 1,
+      rooms: [{
+        name: 'R', rect: [0, 0, 20, 15],
+        doors: [{
+          pos: [[10, 0], [13, 0]], swing: 'in',
+          editor: { swingDirection: 1, hingeAtStart: true },
+        }],
+      }],
+    };
+    const door = onlyDoor(plan);
+    expect(door.swingDirection).toBe(1);
+    expect(door.hingeAtStart).toBe(true);
+  });
+
+  test('standalone opening leaf side derives from swing in/out', () => {
+    const openingIn: Plan = {
+      version: 1, rooms: [],
+      openings: [{ kind: 'door', pos: [[0, 0], [3, 0]], swing: 'in' }],
+    };
+    expect(leafTipFt(onlyDoor(openingIn))).toEqual([0, 3]);
+    const openingOut: Plan = {
+      version: 1, rooms: [],
+      openings: [{ kind: 'door', pos: [[0, 0], [3, 0]], swing: 'out' }],
+    };
+    expect(leafTipFt(onlyDoor(openingOut))).toEqual([0, -3]);
+  });
+
   test('parsePlanJson rejects bad plans', () => {
     expect(() => parsePlanJson('{"version": 2, "rooms": []}')).toThrow(/Unsupported plan version/);
     expect(() => parsePlanJson('{"rooms": "nope"}')).toThrow(/rooms/);

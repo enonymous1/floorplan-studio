@@ -209,10 +209,13 @@ export interface ToolbarProps {
 }
 
 export function Toolbar(props: ToolbarProps) {
+  // 124px wide (mirrored in App.tsx margin and index.css): at the
+  // old 104px the Plan buttons had ~80px of inner width and
+  // "Export JSON" / "Export YAML" spilled past both button edges.
   return (
     <div
       id="toolbar"
-      className="w-[104px] bg-gray-100 text-gray-900 dark:bg-gray-900 dark:text-white p-3 flex flex-col items-center gap-2 shadow-lg z-10 fixed left-0 top-0 bottom-0 overflow-y-auto"
+      className="w-[124px] bg-gray-100 text-gray-900 dark:bg-gray-900 dark:text-white p-3 flex flex-col items-center gap-2 shadow-lg z-10 fixed left-0 top-0 bottom-0 overflow-y-auto"
     >
       <div className="flex items-center gap-1">
         <h1 className="text-lg font-bold text-indigo-600 dark:text-indigo-400">Tools</h1>
@@ -246,7 +249,7 @@ export function Toolbar(props: ToolbarProps) {
             checked={props.showDimensions}
             onChange={(e) => props.onShowDimensions(e.target.checked)}
           />
-          <span>Show Dimensions</span>
+          <span className="text-[11px] leading-tight text-center">Show Dimensions</span>
         </label>
       </div>
       <div className="w-full flex justify-center space-x-2 p-2 border-t border-gray-300 dark:border-gray-700">
@@ -282,7 +285,7 @@ export function Toolbar(props: ToolbarProps) {
         <button
           type="button"
           id="export-json-btn"
-          className="w-full px-2 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition-colors text-[11px] font-medium whitespace-nowrap"
+          className="w-full px-2 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition-colors text-xs font-medium leading-tight text-center"
           title="Download the plan as JSON (readable by the renderer)"
           onClick={props.onExportJson}
         >
@@ -291,7 +294,7 @@ export function Toolbar(props: ToolbarProps) {
         <button
           type="button"
           id="export-yaml-btn"
-          className="w-full px-2 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition-colors text-[11px] font-medium whitespace-nowrap"
+          className="w-full px-2 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition-colors text-xs font-medium leading-tight text-center"
           title="Download the plan as YAML (readable by the renderer)"
           onClick={props.onExportYaml}
         >
@@ -300,7 +303,7 @@ export function Toolbar(props: ToolbarProps) {
         <button
           type="button"
           id="import-btn"
-          className="w-full px-2 py-1.5 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-900 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-white transition-colors text-[11px] font-medium whitespace-nowrap"
+          className="w-full px-2 py-1.5 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-900 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-white transition-colors text-xs font-medium leading-tight text-center"
           title="Import a plan JSON file exported from this editor"
           onClick={props.onImport}
         >
@@ -309,7 +312,7 @@ export function Toolbar(props: ToolbarProps) {
         <button
           type="button"
           id="load-sample-btn"
-          className="w-full px-2 py-1.5 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-900 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-white transition-colors text-[11px] font-medium whitespace-nowrap"
+          className="w-full px-2 py-1.5 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-900 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-white transition-colors text-xs font-medium leading-tight text-center"
           title="Load the bundled sample plan (the house from examples/floor_plan.yaml)"
           onClick={props.onLoadSample}
         >
