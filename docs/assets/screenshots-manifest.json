@@ -1,9 +1,19 @@
 {
-  "generated": "2026-12-20T05:11:44.965Z",
+  "generated": "2026-12-20T05:24:32.260Z",
   "shots": [
     {
       "file": "editor-desktop-dark.png",
       "label": "Sample plan loaded, Show Dimensions on",
+      "theme": "dark",
+      "device": "Desktop Chrome (headless Chromium, emulated viewport)",
+      "viewport": "1440x900",
+      "deviceScaleFactor": 1,
+      "touch": false,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+    },
+    {
+      "file": "editor-theme-menu-dark.png",
+      "label": "Theme menu open beside the frozen sidebar header",
       "theme": "dark",
       "device": "Desktop Chrome (headless Chromium, emulated viewport)",
       "viewport": "1440x900",

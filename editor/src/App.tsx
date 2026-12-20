@@ -634,13 +634,19 @@ export default function App() {
     else if ('x1' in obj) {
       currentValue = Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1) / PIXELS_PER_FOOT;
     } else return;
+    // Clamp inside the canvas wrapper (which starts right of the
+    // sidebar) so the input can never slide under the sidebar or
+    // off the viewport edge when the dimension sits near a border.
+    const width = Math.max(56, hitBox.width * scale + 10);
+    const height = hitBox.height * scale + 10;
+    const clamp = (v: number, max: number) => Math.max(4, Math.min(v, Math.max(4, max)));
     setDimEditor({
       hitBox,
       value: currentValue.toFixed(2),
-      left: screenX - (hitBox.width * scale) / 2 - 5,
-      top: screenY - hitBox.height * scale - 5,
-      width: hitBox.width * scale + 10,
-      height: hitBox.height * scale + 10,
+      left: clamp(screenX - width / 2, wrapperRect.width - width - 4),
+      top: clamp(screenY - height - 5, wrapperRect.height - height - 4),
+      width,
+      height,
       fontSize: 14 * scale,
     });
   }, []);
@@ -878,7 +884,7 @@ export default function App() {
               onDoubleClick={onDoubleClick}
             />
           </div>
-          <div className="absolute bottom-0 left-0 bg-white/80 text-gray-900 dark:bg-gray-900/80 dark:text-white p-2 rounded-tr text-sm flex space-x-4">
+          <div className="absolute bottom-0 left-0 max-w-full bg-white/80 text-gray-900 dark:bg-gray-900/80 dark:text-white p-2 rounded-tr text-sm flex flex-wrap gap-x-4 gap-y-1">
             <div id="coords">{coords}</div>
             <div id="zoom-level">Zoom: {zoomPct}%</div>
             <div id="scale-info">Scale: {PIXELS_PER_FOOT}px = 1ft</div>

@@ -416,6 +416,8 @@ device emulation, not a real device.
 
 ![Object library dialog, dark theme](docs/assets/editor-object-library-dark.png)
 
+![Theme menu open beside the frozen sidebar header, dark theme](docs/assets/editor-theme-menu-dark.png)
+
 | Mobile, dark (emulated) | Mobile, light (emulated) |
 | --- | --- |
 | ![Editor, mobile, dark theme](docs/assets/editor-mobile-dark.png) | ![Editor, mobile, light theme](docs/assets/editor-mobile-light.png) |
@@ -513,4 +515,7 @@ found in the 3.0.0 screenshot review: `swing: "none"`
 passages draw as openings with no leaf or arc, imported
 door leaves land in the room their `swing` names, room
 names are painted in their rects, and the toolbar is wide
-enough for its button labels.
+enough for its button labels. Version 3.0.2 fixes the theme
+menu being clipped by the sidebar: the dropdown portals out
+of the scrolling sidebar, the Tools/theme header is frozen
+at the top, and the dimension editor is clamped on-canvas.

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ThemeMode } from '../theme';
 
 export type Tool =
@@ -127,27 +128,52 @@ export function ThemeMenu({
   onChange: (mode: ThemeMode) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ left: number; top: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const active = THEME_OPTIONS.find((o) => o.mode === mode) ?? THEME_OPTIONS[2]!;
+
+  // The menu is portalled to <body> and fixed-positioned from the
+  // button rect. Rendered in place it sat inside the sidebar's
+  // overflow-y-auto scroll box, which clipped everything past the
+  // sidebar's right edge to a sliver (v3.0.1 bug, Justin's
+  // screenshot 2026-12-20).
+  const MENU_WIDTH = 144;
+  const MENU_HEIGHT = 132;
+  const placeMenu = () => {
+    const rect = rootRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const left = Math.max(8, Math.min(rect.right + 8, window.innerWidth - MENU_WIDTH - 8));
+    const top = Math.max(8, Math.min(rect.top, window.innerHeight - MENU_HEIGHT - 8));
+    setMenuPos({ left, top });
+  };
 
   useEffect(() => {
     if (!open) return undefined;
+    placeMenu();
     const onDocClick = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (rootRef.current?.contains(target)) return;
+      if (menuRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
     document.addEventListener('mousedown', onDocClick);
     document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', placeMenu);
     return () => {
       document.removeEventListener('mousedown', onDocClick);
       document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', placeMenu);
     };
+    // placeMenu reads only refs and window; stable enough.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="relative shrink-0">
       <button
         type="button"
         id="theme-menu-btn"
@@ -160,10 +186,13 @@ export function ThemeMenu({
       >
         {active.icon}
       </button>
-      {open && (
+      {open && menuPos && createPortal(
         <div
+          ref={menuRef}
+          id="theme-menu"
           role="menu"
-          className="absolute left-full top-0 ml-2 z-50 min-w-36 rounded-lg shadow-xl border border-gray-300 bg-white text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-white py-1"
+          style={{ left: menuPos.left, top: menuPos.top, width: MENU_WIDTH }}
+          className="fixed z-[100] rounded-lg shadow-xl border border-gray-300 bg-white text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-white py-1"
         >
           {THEME_OPTIONS.map((option) => (
             <button
@@ -184,7 +213,8 @@ export function ThemeMenu({
               {option.mode === mode && <span aria-hidden="true">&#10003;</span>}
             </button>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
@@ -215,12 +245,21 @@ export function Toolbar(props: ToolbarProps) {
   return (
     <div
       id="toolbar"
-      className="w-[124px] bg-gray-100 text-gray-900 dark:bg-gray-900 dark:text-white p-3 flex flex-col items-center gap-2 shadow-lg z-10 fixed left-0 top-0 bottom-0 overflow-y-auto"
+      className="w-[124px] bg-gray-100 text-gray-900 dark:bg-gray-900 dark:text-white shadow-lg z-10 fixed left-0 top-0 bottom-0 flex flex-col overflow-hidden"
     >
-      <div className="flex items-center gap-1">
+      {/* Frozen header: title and theme button stay pinned while
+          the tool list below scrolls at short viewport heights. */}
+      <div
+        id="toolbar-header"
+        className="shrink-0 w-full flex items-center justify-between gap-1 px-3 pt-3 pb-2 border-b border-gray-300 dark:border-gray-700"
+      >
         <h1 className="text-lg font-bold text-indigo-600 dark:text-indigo-400">Tools</h1>
         <ThemeMenu mode={props.themeMode} onChange={props.onThemeMode} />
       </div>
+      <div
+        id="toolbar-scroll"
+        className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden p-3 flex flex-col items-center gap-2"
+      >
       {TOOLS.map(({ tool, title, path }) => (
         <button
           key={tool}
@@ -334,6 +373,7 @@ export function Toolbar(props: ToolbarProps) {
         </svg>
         <span>Clear</span>
       </button>
+      </div>
     </div>
   );
 }

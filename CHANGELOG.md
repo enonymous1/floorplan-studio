@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.0.2 (2026-12-20)
+
+- **Theme menu no longer clipped by the sidebar.** The
+  Light/Dark/Auto dropdown rendered inside the sidebar's
+  scrolling box, so everything past the sidebar's right edge
+  was cut to a sliver. It now portals to the document body,
+  fixed-positioned from the theme button and clamped to the
+  viewport, above the canvas. The sidebar header (Tools title
+  and theme button) is frozen at the top while the tool list
+  below it scrolls, so it stays reachable and unclipped at
+  short viewport heights.
+- The dimension editor input is clamped inside the canvas
+  area, so editing a dimension near an edge cannot slide it
+  under the sidebar or off-screen. The status bar wraps
+  instead of overflowing on narrow widths.
+- Browser-check now opens the theme menu at desktop, short,
+  and narrow-tall viewports and asserts it is fully inside
+  the viewport and hit-testable at its corners, and that the
+  frozen header stays pinned with the tool list scrolled.
+- Plan format v1, the schema, and the Python renderer are
+  unchanged.
+
 ## 3.0.1 (2026-12-20)
 
 - **Editor drawing fixes from the 3.0.0 screenshot review.**

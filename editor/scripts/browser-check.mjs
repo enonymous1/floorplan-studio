@@ -133,6 +133,48 @@ async function shot(page, file, label, theme, deviceInfo) {
   console.log(`shot - ${file}`);
 }
 
+
+// Regression guard for the v3.0.1 clipped theme menu: the menu
+// used to render inside the sidebar scroll box and was cut to a
+// sliver at its right edge. Assert the open menu is fully inside
+// the viewport and actually hit-testable at its corners (not
+// clipped or covered by the sidebar), with all options readable.
+async function checkThemeMenu(page, label) {
+  await page.click('#theme-menu-btn');
+  await page.waitForSelector('#theme-menu');
+  await page.waitForTimeout(100);
+  const result = await page.evaluate(() => {
+    const menu = document.getElementById('theme-menu');
+    const r = menu.getBoundingClientRect();
+    const points = [
+      [r.left + 4, r.top + 4],
+      [r.right - 4, r.top + 4],
+      [r.left + r.width / 2, r.top + r.height / 2],
+      [r.left + 4, r.bottom - 4],
+      [r.right - 4, r.bottom - 4],
+    ];
+    const hit = points.every(([x, y]) => {
+      const el = document.elementFromPoint(x, y);
+      return el && menu.contains(el);
+    });
+    return {
+      withinViewport: r.left >= 0 && r.top >= 0
+        && r.right <= window.innerWidth && r.bottom <= window.innerHeight,
+      hit,
+      options: [...menu.querySelectorAll('[role="menuitemradio"]')]
+        .map((el) => el.textContent.trim()),
+      rect: [r.left, r.top, r.right, r.bottom].map(Math.round),
+    };
+  });
+  check(`theme menu fully visible (${label})`,
+    result.withinViewport && result.hit
+      && result.options.length === 3
+      && result.options.some((t) => t.includes('Light'))
+      && result.options.some((t) => t.includes('Dark'))
+      && result.options.some((t) => t.includes('Auto')),
+    JSON.stringify(result));
+}
+
 async function autosavePlan(page) {
   const raw = await page.evaluate(() => localStorage.getItem('floorplan-autosave-v1'));
   return raw ? JSON.parse(raw) : null;
@@ -218,9 +260,14 @@ try {
   await shot(page, 'editor-desktop-dark.png',
     'Sample plan loaded, Show Dimensions on', 'dark', desktopInfo);
 
+  // Theme menu open over the canvas: regression shot + check
+  // that it is not clipped by the sidebar (v3.0.1 bug).
+  await checkThemeMenu(page, 'desktop 1440x900');
+  await shot(page, 'editor-theme-menu-dark.png',
+    'Theme menu open beside the frozen sidebar header', 'dark', desktopInfo);
+
   // Light theme via the theme menu, same seeded data as the
   // dark shot, then back to Dark for the dialog shot.
-  await page.click('#theme-menu-btn');
   await page.getByRole('menuitemradio', { name: /Light/ }).click();
   await page.waitForTimeout(200);
   check('Light theme removes the dark class',
@@ -274,6 +321,44 @@ try {
         userAgent: devices['Pixel 7'].userAgent,
       });
     await mobile.close();
+  }
+
+  // Short viewport: the tool list scrolls, the frozen header
+  // (Tools + theme button) must stay pinned and unclipped, and
+  // the menu must still open whole. Plus Justin's viewport
+  // shape (1876x1963 device px, about 938x982 CSS px).
+  for (const vp of [{ width: 1000, height: 480 }, { width: 938, height: 982 }]) {
+    const ctx = await browser.newContext({ viewport: vp, colorScheme: 'dark' });
+    const vpage = await ctx.newPage();
+    vpage.on('pageerror', (err) => pageErrors.push(String(err)));
+    await vpage.goto(base);
+    await vpage.waitForSelector('#floorPlanCanvas');
+    await vpage.waitForTimeout(450);
+    await vpage.evaluate(() => {
+      const scroller = document.getElementById('toolbar-scroll');
+      scroller.scrollTop = scroller.scrollHeight;
+    });
+    await vpage.waitForTimeout(100);
+    const header = await vpage.evaluate(() => {
+      const h = document.getElementById('toolbar-header').getBoundingClientRect();
+      const b = document.getElementById('theme-menu-btn').getBoundingClientRect();
+      const bar = document.getElementById('toolbar').getBoundingClientRect();
+      return {
+        headerTop: Math.round(h.top),
+        headerVisible: h.bottom > 0 && h.top >= 0,
+        buttonInsideSidebar: b.left >= bar.left && b.right <= bar.right,
+        scrolled: document.getElementById('toolbar-scroll').scrollTop > 0,
+      };
+    });
+    check(`frozen header pinned at ${vp.width}x${vp.height}`,
+      header.headerTop === 0 && header.headerVisible && header.buttonInsideSidebar,
+      JSON.stringify(header));
+    await checkThemeMenu(vpage, `${vp.width}x${vp.height}`);
+    await vpage.keyboard.press('Escape');
+    await vpage.waitForTimeout(100);
+    check(`theme menu closes on Escape at ${vp.width}x${vp.height}`,
+      await vpage.locator('#theme-menu').count() === 0);
+    await ctx.close();
   }
 
   check('no page errors', pageErrors.length === 0, pageErrors.join('; '));
