@@ -1,5 +1,34 @@
 # Changelog
 
+## 3.0.4 (2026-12-20)
+
+- **Dimension labels no longer double.** A dimension object
+  paints its own line and label, and the Show Dimensions
+  overlay (and the selection details, with the checkbox off)
+  painted a second copy of the label slightly offset, so every
+  drawn dimension read as two overlapping values. The dimension
+  object is now the one place its label is painted, in the
+  selection colour when selected, and it registers its own
+  double-click edit hit box, centred on the painted label
+  (vertical dimensions included). The dimension tool and the
+  Show Dimensions checkbox both stay; neither was the problem.
+- **Room dimensions render as a pair.** The centred width and
+  height now read as one dimension, `12.00' × 11.50'`, on a
+  single line where the room is wide enough and stacked with
+  the sign joining the lines in narrow rooms (Hall, Closet).
+  The font shrinks to fit the room instead of spilling across
+  walls, and each value keeps its own double-click edit hit
+  box. Label editing now follows the painted label: a
+  dimension label is editable whenever it is visible, not only
+  with Show Dimensions on.
+- Browser-check draws three dimension lines over the sample
+  with Show Dimensions on (new screenshot in the set) and
+  double-click edits a dimension, a room pair value, and a
+  wall; unit tests count label draws for a dimension in all
+  four Show Dimensions/selection states.
+- Plan format v1, the schema, and the Python renderer are
+  unchanged.
+
 ## 3.0.3 (2026-12-20)
 
 - **Sidebar proportions and scrollbar placement fixed.** The

@@ -1,12 +1,14 @@
 // Canvas drawing behavior that unit tests can pin down with a
 // recording stub context: swing "none" paints no leaf or arc, a
-// swinging door paints both, and room names are drawn (offset
-// clear of the dimension pair, skipped for tiny rects). Pixel
-// appearance itself is verified by browser-check screenshots.
+// swinging door paints both, room names are drawn (offset clear
+// of the dimension pair, skipped for tiny rects), dimension
+// objects paint exactly one label in every state, and the
+// room-centred pair renders as width x height. Pixel appearance
+// itself is verified by browser-check screenshots.
 import { describe, expect, test } from 'vitest';
-import { DARK_PALETTE, drawObject } from '../src/drawing';
+import { DARK_PALETTE, drawObject, drawScene } from '../src/drawing';
 import type { Scene } from '../src/drawing';
-import type { DoorObject, RoomObject } from '../src/plan';
+import type { DimObject, DoorObject, RoomObject } from '../src/plan';
 
 interface Recorded {
   arcs: number;
@@ -18,6 +20,7 @@ function stubCtx(): { ctx: CanvasRenderingContext2D; recorded: Recorded } {
   const recorded: Recorded = { arcs: 0, lineTos: [], fillTexts: [] };
   const stub = {
     canvas: { width: 800, height: 600 },
+    clearRect() {},
     save() {},
     restore() {},
     beginPath() {},
@@ -30,6 +33,7 @@ function stubCtx(): { ctx: CanvasRenderingContext2D; recorded: Recorded } {
     fill() {},
     setLineDash() {},
     translate() {},
+    scale() {},
     rotate() {},
     measureText(text: string) { return { width: text.length * 8 }; },
     fillText(text: string, x: number, y: number) {
@@ -110,5 +114,96 @@ describe('room name drawing', () => {
     const { ctx, recorded } = stubCtx();
     drawObject(ctx, { type: 'rect', x: 0, y: 0, w: 200, h: 200 }, scene());
     expect(recorded.fillTexts).toEqual([]);
+  });
+});
+
+describe('dimension object labels', () => {
+  // 14 ft horizontal dimension, as drawn above the sample plan
+  // in the bug report: with Show Dimensions on, the overlay
+  // used to paint a second copy of this label over the first.
+  const dim: DimObject = { type: 'dim', x1: 0, y1: 0, x2: 280, y2: 0, dist: "14.00'" };
+
+  for (const showAllDimensions of [false, true]) {
+    for (const selected of [false, true]) {
+      test(`exactly one label, showAll=${showAllDimensions} selected=${selected}`, () => {
+        const { ctx, recorded } = stubCtx();
+        const hitBoxes = drawScene(ctx, scene({
+          objects: [dim],
+          selected: selected ? dim : null,
+          showAllDimensions,
+        }));
+        expect(recorded.fillTexts.filter((f) => f.text === "14.00'")).toHaveLength(1);
+        // The edit hit box survives in every state, centred on
+        // the painted label (midpoint, one line above the line).
+        expect(hitBoxes).toHaveLength(1);
+        expect(hitBoxes[0]).toMatchObject({ object: dim, type: 'length', x: 140, y: -11 });
+      });
+    }
+  }
+
+  test('vertical dimension hit box centres on the rotated label', () => {
+    const { ctx, recorded } = stubCtx();
+    const vertical: DimObject = { type: 'dim', x1: 0, y1: 0, x2: 0, y2: 200, dist: "10.00'" };
+    const hitBoxes = drawScene(ctx, scene({ objects: [vertical], showAllDimensions: true }));
+    expect(recorded.fillTexts.filter((f) => f.text === "10.00'")).toHaveLength(1);
+    expect(hitBoxes).toHaveLength(1);
+    // Label sits beside the line, not above its midpoint.
+    expect(hitBoxes[0]!.x).toBeCloseTo(11);
+    expect(hitBoxes[0]!.y).toBeCloseTo(100);
+  });
+});
+
+describe('room dimension pair', () => {
+  const bedroom: RoomObject = {
+    type: 'rect', name: 'Bedroom 3', x: 0, y: 0, w: 240, h: 230,
+  };
+
+  test('wide room: single line with multiplication sign, two hit boxes', () => {
+    const { ctx, recorded } = stubCtx();
+    const hitBoxes = drawScene(ctx, scene({
+      objects: [bedroom], showAllDimensions: true,
+    }));
+    const pair = recorded.fillTexts.filter((f) => f.text.includes('×'));
+    expect(pair).toEqual([{ text: "12.00' × 11.50'", x: 120, y: 115 }]);
+    expect(hitBoxes.map((b) => b.type)).toEqual(['width', 'height']);
+    // Each hit box centres on its own value, width left of
+    // height, both on the pair line.
+    expect(hitBoxes[0]!.x).toBeLessThan(120);
+    expect(hitBoxes[1]!.x).toBeGreaterThan(120);
+    expect(hitBoxes[0]!.y).toBe(115);
+    expect(hitBoxes[1]!.y).toBe(115);
+  });
+
+  test('narrow room: stacked, sign joins the lines, name clear above', () => {
+    const { ctx, recorded } = stubCtx();
+    const hall: RoomObject = { type: 'rect', name: 'Hall', x: 0, y: 0, w: 80, h: 230 };
+    const hitBoxes = drawScene(ctx, scene({
+      objects: [hall], showAllDimensions: true,
+    }));
+    const texts = recorded.fillTexts.map((f) => f.text);
+    expect(texts).toContain("4.00' ×");
+    expect(texts).toContain("11.50'");
+    expect(hitBoxes.map((b) => b.type)).toEqual(['width', 'height']);
+    expect(hitBoxes[0]!.y).toBeLessThan(115);
+    expect(hitBoxes[1]!.y).toBeGreaterThan(115);
+    const name = recorded.fillTexts.find((f) => f.text === 'Hall');
+    expect(name!.y).toBeLessThan(115 - 14);
+  });
+
+  test('selected with Show Dimensions off: pair painted once', () => {
+    const { ctx, recorded } = stubCtx();
+    const hitBoxes = drawScene(ctx, scene({
+      objects: [bedroom], selected: bedroom, showAllDimensions: false,
+    }));
+    expect(recorded.fillTexts.filter((f) => f.text.includes('×'))).toHaveLength(1);
+    expect(hitBoxes.map((b) => b.type)).toEqual(['width', 'height']);
+  });
+
+  test('selected with Show Dimensions on: pair still painted once', () => {
+    const { ctx, recorded } = stubCtx();
+    drawScene(ctx, scene({
+      objects: [bedroom], selected: bedroom, showAllDimensions: true,
+    }));
+    expect(recorded.fillTexts.filter((f) => f.text.includes('×'))).toHaveLength(1);
   });
 });

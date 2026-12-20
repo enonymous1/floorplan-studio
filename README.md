@@ -120,7 +120,7 @@ pans; the mouse wheel zooms toward the cursor.
 - **Select** moves and resizes objects. Clicking a selected
   door toggles its hinge end or swing direction. Double-click
   a label or road to rename it; double-click a dimension
-  (with "Show Dimensions" on) to edit its value.
+  label to edit its value.
 - **Plan section** (bottom of the toolbar): **Export JSON**,
   **Export YAML**, **Import JSON**, and **Load sample**.
   Load sample loads the bundled sample house
@@ -419,6 +419,8 @@ device emulation, not a real device.
 ![Theme menu open beside the frozen sidebar header, dark theme](docs/assets/editor-theme-menu-dark.png)
 
 ![Editor, tall 938x982 viewport, dark theme](docs/assets/editor-tall-dark.png)
+
+![Dimension lines over the sample plan, Show Dimensions on, dark theme](docs/assets/editor-dimensions-dark.png)
 
 | Mobile, dark (emulated) | Mobile, light (emulated) |
 | --- | --- |

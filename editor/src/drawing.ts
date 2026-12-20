@@ -152,20 +152,20 @@ export function drawScene(ctx: Ctx, scene: Scene): DimensionHitBox[] {
   ctx.scale(scene.view.scale, scene.view.scale);
   drawGrid(ctx, scene);
 
-  for (const obj of scene.objects) drawObject(ctx, obj, scene);
+  for (const obj of scene.objects) drawObject(ctx, obj, scene, hitBoxes);
 
   if (scene.showAllDimensions) {
     for (const obj of scene.objects) {
-      if (obj.type === 'wall' || obj.type === 'door' || obj.type === 'window' || obj.type === 'dim') {
+      // No 'dim' here: a dimension object paints its own line
+      // and label in drawObject, so including it in this overlay
+      // painted every dimension label twice, slightly offset.
+      if (obj.type === 'wall' || obj.type === 'door' || obj.type === 'window') {
         ctx.save();
         drawDimensionText(ctx, scene, hitBoxes, obj.x1, obj.y1, obj.x2, obj.y2,
           scene.palette.dimension, obj, 'length');
         ctx.restore();
       } else if (obj.type === 'rect' || obj.type === 'stairs') {
-        drawDimensionText(ctx, scene, hitBoxes, obj.x, obj.y + obj.h / 2,
-          obj.x + obj.w, obj.y + obj.h / 2, scene.palette.dimension, obj, 'width');
-        drawDimensionText(ctx, scene, hitBoxes, obj.x + obj.w / 2, obj.y,
-          obj.x + obj.w / 2, obj.y + obj.h, scene.palette.dimension, obj, 'height');
+        drawDimensionPair(ctx, scene, hitBoxes, obj, scene.palette.dimension);
       }
     }
   }
@@ -234,7 +234,9 @@ function drawPreview(ctx: Ctx, preview: DrawPreview, scene: Scene): void {
   ctx.setLineDash([]);
 }
 
-export function drawObject(ctx: Ctx, obj: EditorObject, scene: Scene): void {
+export function drawObject(
+  ctx: Ctx, obj: EditorObject, scene: Scene, hitBoxes: DimensionHitBox[] = [],
+): void {
   const { palette, view } = scene;
   switch (obj.type) {
     case 'wall':
@@ -320,7 +322,15 @@ export function drawObject(ctx: Ctx, obj: EditorObject, scene: Scene): void {
       ctx.restore();
       break;
     case 'dim':
-      drawDimensionLine(ctx, scene, obj.x1, obj.y1, obj.x2, obj.y2, obj.dist);
+      // The one place a dimension label is painted. It also
+      // registers the double-click edit hit box, so the label
+      // stays editable without the overlay painting a second
+      // copy of it. Selected dims take the selection colour,
+      // matching the other selection dimension labels.
+      drawDimensionLine(ctx, scene, obj.x1, obj.y1, obj.x2, obj.y2, obj.dist, {
+        color: scene.selected === obj ? palette.selection : palette.dimension,
+        hitBox: { object: obj, hitBoxes },
+      });
       break;
   }
 }
@@ -526,7 +536,12 @@ function drawLabelHandles(
 function drawSelectionDetails(
   ctx: Ctx, obj: EditorObject, scene: Scene, hitBoxes: DimensionHitBox[],
 ): void {
-  if (obj.type === 'wall' || obj.type === 'door' || obj.type === 'dim' || obj.type === 'window') {
+  if (obj.type === 'dim') {
+    // Label already painted (in selection colour) by
+    // drawObject; painting it again here doubled it whenever a
+    // dimension was selected with Show Dimensions off.
+    drawResizeHandles(ctx, obj, scene);
+  } else if (obj.type === 'wall' || obj.type === 'door' || obj.type === 'window') {
     ctx.save();
     drawDimensionText(ctx, scene, hitBoxes, obj.x1, obj.y1, obj.x2, obj.y2,
       scene.palette.selection, obj, 'length');
@@ -534,10 +549,7 @@ function drawSelectionDetails(
     drawResizeHandles(ctx, obj, scene);
   } else if (obj.type === 'rect' || obj.type === 'stairs' || obj.type === 'road') {
     if (obj.type !== 'road') {
-      drawDimensionText(ctx, scene, hitBoxes, obj.x, obj.y + obj.h / 2,
-        obj.x + obj.w, obj.y + obj.h / 2, scene.palette.selection, obj, 'width');
-      drawDimensionText(ctx, scene, hitBoxes, obj.x + obj.w / 2, obj.y,
-        obj.x + obj.w / 2, obj.y + obj.h, scene.palette.selection, obj, 'height');
+      drawDimensionPair(ctx, scene, hitBoxes, obj, scene.palette.selection);
     }
     if (obj.type === 'stairs' || obj.type === 'road') {
       drawRectHandles(ctx, obj, scene);
@@ -549,10 +561,15 @@ function drawSelectionDetails(
 
 function drawDimensionLine(
   ctx: Ctx, scene: Scene, x1: number, y1: number, x2: number, y2: number, text: string,
+  options: {
+    color?: string;
+    hitBox?: { object: EditorObject; hitBoxes: DimensionHitBox[] };
+  } = {},
 ): void {
   const { scale } = scene.view;
-  ctx.strokeStyle = scene.palette.dimension;
-  ctx.fillStyle = scene.palette.dimension;
+  const color = options.color ?? scene.palette.dimension;
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
   ctx.lineWidth = 1;
   ctx.font = `${12 / scale}px Inter`;
   ctx.textAlign = 'center';
@@ -579,10 +596,28 @@ function drawDimensionLine(
   ctx.stroke();
   const midX = (x1 + x2) / 2;
   const midY = (y1 + y2) / 2;
+  const labelAngle = angle > Math.PI / 2 || angle < -Math.PI / 2 ? angle + Math.PI : angle;
   ctx.save();
   ctx.translate(midX, midY);
-  ctx.rotate(angle > Math.PI / 2 || angle < -Math.PI / 2 ? angle + Math.PI : angle);
+  ctx.rotate(labelAngle);
   ctx.fillText(text, 0, -5 / scale);
+  if (options.hitBox) {
+    // Hit box centred on the painted label: in the label's
+    // rotated frame it sits at (0, -11/scale), baseline bottom
+    // at -5/scale with a 12/scale font. Rotating that offset
+    // back into world space keeps vertical dimensions editable
+    // (the old overlay hit box offset in world Y only).
+    const offset = -11 / scale;
+    options.hitBox.hitBoxes.push({
+      object: options.hitBox.object,
+      type: 'length',
+      x: midX - Math.sin(labelAngle) * offset,
+      y: midY + Math.cos(labelAngle) * offset,
+      width: ctx.measureText(text).width,
+      height: 14 / scale,
+      angle: labelAngle,
+    });
+  }
   ctx.restore();
 }
 
@@ -594,6 +629,73 @@ function drawDimensionPreview(
   drawDimensionLine(ctx, scene, x1, y1, x2, y2, text);
 }
 
+// Room-centred width x height pair, painted as one dimension:
+// "12.00' × 11.50'" on a single line where the rect is wide
+// enough, otherwise stacked with the multiplication sign
+// joining the lines ("4.00' ×" over "11.50'") in narrow
+// rooms like the sample Hall and Closet. Each value keeps its
+// own double-click edit hit box, centred on that value's text.
+// The font shrinks to fit the rect width rather than spilling
+// across walls at low zoom.
+function drawDimensionPair(
+  ctx: Ctx, scene: Scene, hitBoxes: DimensionHitBox[],
+  obj: RectLike & { type: 'rect' | 'stairs' }, color: string,
+): void {
+  const { scale } = scene.view;
+  const widthText = `${(obj.w / PIXELS_PER_FOOT).toFixed(2)}'`;
+  const heightText = `${(obj.h / PIXELS_PER_FOOT).toFixed(2)}'`;
+  const separator = ' × ';
+  let fontSize = 14 / scale;
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  const measure = () => {
+    ctx.font = `${fontSize}px Inter`;
+    return {
+      w: ctx.measureText(widthText).width,
+      h: ctx.measureText(heightText).width,
+      sep: ctx.measureText(separator).width,
+      sepTight: ctx.measureText(' ×').width,
+    };
+  };
+  let m = measure();
+  const maxWidth = Math.max(obj.w - 8, 1);
+  const singleLine = m.w + m.sep + m.h <= maxWidth;
+  const needed = singleLine ? m.w + m.sep + m.h : Math.max(m.w + m.sepTight, m.h);
+  if (needed > maxWidth) {
+    fontSize *= maxWidth / needed;
+    m = measure();
+  }
+  const cx = obj.x + obj.w / 2;
+  const cy = obj.y + obj.h / 2;
+  const register = (
+    type: 'width' | 'height', x: number, y: number, width: number,
+  ) => {
+    if (scene.showAllDimensions || scene.selected === obj) {
+      hitBoxes.push({
+        object: obj, type, x, y, width, height: fontSize, angle: 0,
+      });
+    }
+  };
+  if (singleLine) {
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${widthText}${separator}${heightText}`, cx, cy);
+    const total = m.w + m.sep + m.h;
+    register('width', cx - total / 2 + m.w / 2, cy, m.w);
+    register('height', cx + total / 2 - m.h / 2, cy, m.h);
+  } else {
+    const gap = 2 / scale;
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(`${widthText} ×`, cx, cy - gap);
+    ctx.textBaseline = 'top';
+    ctx.fillText(heightText, cx, cy + gap);
+    // The width value sits left of centre by half the sign.
+    register('width', cx - m.sepTight / 2, cy - gap - fontSize / 2, m.w);
+    register('height', cx, cy + gap + fontSize / 2, m.h);
+  }
+  ctx.restore();
+}
+
 function drawDimensionText(
   ctx: Ctx, scene: Scene, hitBoxes: DimensionHitBox[],
   x1: number, y1: number, x2: number, y2: number,
@@ -601,41 +703,19 @@ function drawDimensionText(
   type: 'length' | 'width' | 'height' | null,
 ): void {
   const { scale } = scene.view;
-  let dist: number;
-  if (type === 'width' && object && 'w' in object) {
-    dist = object.w;
-  } else if (type === 'height' && object && 'h' in object) {
-    dist = object.h;
-  } else {
-    dist = Math.hypot(x2 - x1, y2 - y1);
-    if (dist === 0 && !object) return;
-  }
+  const dist = Math.hypot(x2 - x1, y2 - y1);
+  if (dist === 0 && !object) return;
   const text = `${(dist / PIXELS_PER_FOOT).toFixed(2)}'`;
   ctx.fillStyle = color;
   ctx.font = `${14 / scale}px Inter`;
   ctx.textAlign = 'center';
 
-  let finalMidX = (x1 + x2) / 2;
-  let finalMidY = (y1 + y2) / 2;
-  let finalAngle = Math.atan2(y2 - y1, x2 - x1);
-  let finalBaseline: CanvasTextBaseline = 'bottom';
-  let finalYOffset = -8 / scale;
-  let hitboxY = finalMidY + finalYOffset - 14 / scale / 2;
-
-  if ((type === 'width' || type === 'height') && object && 'w' in object) {
-    finalAngle = 0;
-    finalMidX = object.x + object.w / 2;
-    finalMidY = object.y + object.h / 2;
-    if (type === 'width') {
-      finalBaseline = 'bottom';
-      finalYOffset = -2 / scale;
-      hitboxY = finalMidY + finalYOffset - 14 / scale / 2;
-    } else {
-      finalBaseline = 'top';
-      finalYOffset = 2 / scale;
-      hitboxY = finalMidY + finalYOffset + 14 / scale / 2;
-    }
-  }
+  const finalMidX = (x1 + x2) / 2;
+  const finalMidY = (y1 + y2) / 2;
+  const finalAngle = Math.atan2(y2 - y1, x2 - x1);
+  const finalBaseline: CanvasTextBaseline = 'bottom';
+  const finalYOffset = -8 / scale;
+  const hitboxY = finalMidY + finalYOffset - 14 / scale / 2;
 
   ctx.textBaseline = finalBaseline;
   ctx.save();

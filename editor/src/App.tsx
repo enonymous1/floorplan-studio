@@ -693,7 +693,11 @@ export default function App() {
   const onDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const s = stateRef.current;
     const pos = getMousePos(e.clientX, e.clientY);
-    if (showDimensions) {
+    // Hit boxes exist exactly where a dimension label is
+    // painted (Show Dimensions overlay, selection details, and
+    // dimension objects, which always show their label), so
+    // editing follows the label instead of the checkbox state.
+    {
       for (const hitBox of hitBoxesRef.current) {
         const dx = pos.x - hitBox.x;
         const dy = pos.y - hitBox.y;

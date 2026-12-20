@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-20T05:40:02.545Z",
+  "generated": "2026-12-20T05:48:38.544Z",
   "shots": [
     {
       "file": "editor-desktop-dark.png",
@@ -62,8 +62,18 @@
       "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Mobile Safari/537.36"
     },
     {
+      "file": "editor-dimensions-dark.png",
+      "label": "Dimension lines over the sample, Show Dimensions on",
+      "theme": "dark",
+      "device": "Desktop Chrome (headless Chromium, emulated viewport)",
+      "viewport": "938x982",
+      "deviceScaleFactor": 1,
+      "touch": false,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+    },
+    {
       "file": "editor-tall-dark.png",
-      "label": "Sample plan loaded, tall viewport",
+      "label": "Sample plan loaded, Show Dimensions on, tall viewport",
       "theme": "dark",
       "device": "Desktop Chrome (headless Chromium, emulated viewport)",
       "viewport": "938x982",

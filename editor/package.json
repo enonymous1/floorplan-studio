@@ -1,6 +1,6 @@
 {
   "name": "floorplan-editor",
-  "version": "3.0.3",
+  "version": "3.0.4",
   "description": "Browser-based floor plan editor (React + TypeScript, imperative canvas). Exports the shared plan format rendered by the Python renderer.",
   "type": "module",
   "engines": {

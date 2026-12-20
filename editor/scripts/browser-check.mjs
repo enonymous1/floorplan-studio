@@ -8,7 +8,9 @@
  * and exercises the editor the way a user does:
  *   draw a wall and a room by dragging, Export JSON and parse the
  *   download, Undo/Redo, Load sample, theme Light/Dark, open the
- *   object library and place stairs.
+ *   object library and place stairs, draw dimension lines over
+ *   the sample with Show Dimensions on and edit dimension labels
+ *   by double-clicking them.
  * Any failed assertion exits nonzero. Page errors fail the run;
  * console errors are reported.
  *
@@ -373,6 +375,97 @@ try {
     await mobile.close();
   }
 
+
+  // Dimension lines over the sample with Show Dimensions on:
+  // the v3.0.3 bug painted each dimension label twice (its own
+  // label plus the Show Dimensions overlay). Draw three lines
+  // above the plan like the bug report, shoot it, then prove
+  // label editing still works for a dimension, a room pair
+  // value, and a wall.
+  {
+    const dctx = await browser.newContext({
+      viewport: { width: 938, height: 982 }, colorScheme: 'dark',
+    });
+    const dpage = await dctx.newPage();
+    dpage.on('pageerror', (err) => pageErrors.push(String(err)));
+    await dpage.goto(base);
+    await dpage.waitForSelector('#floorPlanCanvas');
+    await dpage.waitForTimeout(450);
+    await dpage.click('#load-sample-btn');
+    await dpage.waitForFunction(() => {
+      const raw = localStorage.getItem('floorplan-autosave-v1');
+      return raw && JSON.parse(raw).rooms.length > 5;
+    });
+    await dpage.check('#show-dims-toggle');
+    const dbox = await dpage.locator('#floorPlanCanvas').boundingBox();
+    const ddrag = async (x1, y1, x2, y2) => {
+      await dpage.mouse.move(dbox.x + x1, dbox.y + y1);
+      await dpage.mouse.down();
+      await dpage.mouse.move(dbox.x + x2, dbox.y + y2, { steps: 12 });
+      await dpage.mouse.up();
+    };
+    await dpage.click('#dim-tool');
+    await ddrag(250, 110, 550, 110);
+    await ddrag(300, 165, 600, 165);
+    await ddrag(150, 220, 650, 220);
+    await dpage.waitForTimeout(200);
+    plan = await autosavePlan(dpage);
+    check('three dimension lines drawn over the sample',
+      plan.dimensions?.length === 3, JSON.stringify(plan.dimensions));
+    await shot(dpage, 'editor-dimensions-dark.png',
+      'Dimension lines over the sample, Show Dimensions on', 'dark', {
+        device: 'Desktop Chrome (headless Chromium, emulated viewport)',
+        viewport: '938x982', deviceScaleFactor: 1, touch: false,
+        userAgent: await dpage.evaluate(() => navigator.userAgent),
+      });
+
+    // Double-click the first dimension label (midpoint of the
+    // line, label sits just above it) and change its length.
+    await dpage.click('#select-tool');
+    await dpage.mouse.dblclick(dbox.x + 400, dbox.y + 99);
+    await dpage.waitForSelector('#dimension-editor');
+    await dpage.fill('#dimension-editor', '10');
+    await dpage.keyboard.press('Enter');
+    await dpage.waitForTimeout(200);
+    plan = await autosavePlan(dpage);
+    const edited = plan.dimensions?.[0];
+    check('dimension label double-click edit applies',
+      edited?.label === "10.00'"
+        && Math.abs(Math.abs(edited.pos[1][0] - edited.pos[0][0]) - 10) < 0.01,
+      JSON.stringify(edited));
+
+    // Room pair editing: double-click the Garage width value
+    // (left half of the centred "24.00' x 24.00'" pair).
+    await dpage.mouse.dblclick(dbox.x + 600, dbox.y + 436);
+    await dpage.waitForSelector('#dimension-editor');
+    const pairValue = await dpage.inputValue('#dimension-editor');
+    await dpage.fill('#dimension-editor', '25');
+    await dpage.keyboard.press('Enter');
+    await dpage.waitForTimeout(200);
+    plan = await autosavePlan(dpage);
+    const garage = plan.rooms.find((r) => r.name === 'Garage');
+    check('room pair width double-click edit applies',
+      pairValue === '24.00' && garage?.rect?.[2] === 25,
+      `${pairValue} ${JSON.stringify(garage?.rect)}`);
+
+    // Wall length editing still works with Show Dimensions on.
+    await dpage.click('#wall-tool');
+    await ddrag(250, 60, 550, 60);
+    await dpage.waitForTimeout(150);
+    await dpage.click('#select-tool');
+    await dpage.mouse.dblclick(dbox.x + 400, dbox.y + 45);
+    await dpage.waitForSelector('#dimension-editor');
+    await dpage.fill('#dimension-editor', '20');
+    await dpage.keyboard.press('Enter');
+    await dpage.waitForTimeout(200);
+    plan = await autosavePlan(dpage);
+    const wall = plan.walls?.[plan.walls.length - 1];
+    check('wall label double-click edit applies',
+      wall && Math.abs(Math.abs(wall.pos[1][0] - wall.pos[0][0]) - 20) < 0.01,
+      JSON.stringify(wall));
+    await dctx.close();
+  }
+
   // Short viewport: the tool list scrolls, the frozen header
   // (Tools + theme button) must stay pinned and unclipped, and
   // the menu must still open whole. Plus Justin's viewport
@@ -391,9 +484,10 @@ try {
         const raw = localStorage.getItem('floorplan-autosave-v1');
         return raw && JSON.parse(raw).rooms.length > 5;
       });
+      await vpage.check('#show-dims-toggle');
       await vpage.waitForTimeout(250);
       await shot(vpage, 'editor-tall-dark.png',
-        'Sample plan loaded, tall viewport', 'dark', {
+        'Sample plan loaded, Show Dimensions on, tall viewport', 'dark', {
           device: 'Desktop Chrome (headless Chromium, emulated viewport)',
           viewport: '938x982', deviceScaleFactor: 1, touch: false,
           userAgent: await vpage.evaluate(() => navigator.userAgent),
