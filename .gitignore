@@ -12,6 +12,7 @@ output/
 
 # Node
 node_modules/
+editor/dist/
 npm-debug.log*
 
 # OS / editors

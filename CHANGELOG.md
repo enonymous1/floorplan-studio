@@ -1,6 +1,50 @@
 # Changelog
 
-## 2.2.5 — 2026-11-01
+## 3.0.0 (2026-12-19)
+
+- **The editor is now React + TypeScript, built with Vite.**
+  React owns the chrome (toolbar, modals, footer, dimension
+  editor); the plan is still drawn imperatively on a canvas
+  behind a ref, with no canvas library. Canvas objects are a
+  discriminated union, document state and undo/redo history
+  live in a reducer (`editor/src/state.ts`), and the plan
+  conversion (`editor/src/plan.ts`) and canvas rendering
+  (`editor/src/drawing.ts`) are typed ports of the previous
+  modules with behavior preserved: tools and shortcuts,
+  snapping, pan/zoom, resize/rotate handles, Load sample,
+  import, JSON/YAML export, centre-on-load, and the same
+  localStorage autosave key, so existing autosaves restore.
+- **Light/Dark/Auto themes.** The stored value is the mode
+  (Auto default, follows the system live); chrome and canvas
+  palette both follow. The dark canvas palette is unchanged
+  from the pre-React editor.
+- The committed Tailwind `dist/styles.css` and its freshness
+  gate are gone: Vite bundles and content-hashes all JS/CSS,
+  and the Pages workflow now validates, builds, and deploys
+  `editor/dist/` as separate jobs. The bundled sample moved to
+  `editor/public/sample-plan.json` (still diffed against
+  `examples/floor_plan.json` in CI).
+- Tests: the 10 plan-conversion tests ported to vitest with
+  assertions unchanged in substance, plus reducer/history,
+  canvas-utils, and screenshot-guard suites, and a headless
+  browser interaction check (`npm run browser-check`) against
+  the production build. The CI contract job still renders a
+  golden editor export in Python.
+- Two behavior fixes found while porting: a plain click-select
+  no longer spends an undo step, and the canvas container no
+  longer grows to the canvas height (which pushed the footer
+  off-screen and centred loaded plans against the wrong
+  height).
+- Plan format v1, the schema, and the Python renderer are
+  unchanged; the renderer stays at version 2.2.5 while the
+  editor moves to 3.0.0, so the versions are no longer in
+  lockstep. CI now checks the editor version against this
+  changelog instead.
+- README screenshots are real captures of the built editor
+  (desktop dark/light, object library, mobile emulation),
+  replacing the long-dead hero/GIF placeholders.
+
+## 2.2.5 (2026-11-01)
 
 - **Load sample (and Import, and a restored autosave) now
   centre the view on the plan.** Before this, a loaded
@@ -15,7 +59,7 @@
   the boundary if there are none) in the viewport,
   resetting scroll to 0, and zooms out just enough to
   fit it with a 40 px margin if it does not fit at the
-  current scale — it never zooms in past the current
+  current scale, it never zooms in past the current
   scale, so a small plan at 100% stays at 100%, and the
   footer Zoom label is updated to the new scale.
   Verified by the centring formula at several viewport
@@ -29,7 +73,7 @@
   itself is still for the user to confirm on the
   Pages site or locally.
 
-## 2.2.4 — 2026-11-01
+## 2.2.4 (2026-11-01)
 
 - GitHub Pages workflow for the editor
   (`.github/workflows/pages.yml`, as documented in the
@@ -45,7 +89,7 @@
   canvas, no file needed. The sample is
   `editor/sample-plan.json`, a copy of
   `examples/floor_plan.json`, kept identical by a new
-  CI contract check — it has to live inside `editor/`
+  CI contract check, it has to live inside `editor/`
   because the Pages artifact uploads only that folder,
   so the repo's `examples/` file never deploys. Load
   sample shares Import's code path exactly (history
@@ -71,7 +115,7 @@
   rendered with the neighbour's wall drawn straight
   across the gap.
 
-## 2.2.3 — 2026-11-01
+## 2.2.3 (2026-11-01)
 
 Sample plan rebuilt after the reference plan the user
 supplied (68 ft x 34 ft 6 in), fixing the two
@@ -103,7 +147,7 @@ new sample exposed. No plan-format change.
   Bathroom 8 x 11.5 ft, Bedroom 2 12 x 11.5 ft, all
   off the Hall; Master Bedroom 14 x 12.5 ft, Closet
   5 x 13.5 ft, Master Bath 9 x 13.5 ft (interior, as
-  in the reference — no exterior window); Laundry
+  in the reference, no exterior window); Laundry
   14 x 8.5 ft, entered from the Kitchen and opening
   to the Garage; Garage 24 x 24 ft, north-aligned,
   with a 16 ft double vehicle door on its south
@@ -113,7 +157,7 @@ new sample exposed. No plan-format change.
   reference's labels are interior clear sizes.
 - Renderer fix: with dimensions drawn inside, the
   vertical dimension text sat at a narrow room's
-  right edge, centred vertically — on top of the
+  right edge, centred vertically, on top of the
   centred room label (the 4 ft Hall rendered its
   "11.5 ft" over "Hall"). Rooms narrower than 90
   points now put that text near the bottom of the
@@ -124,7 +168,7 @@ new sample exposed. No plan-format change.
   its label fits its 5 ft room instead of spilling
   into the Bath.
 
-## 2.2.2 — 2026-10-31
+## 2.2.2 (2026-10-31)
 
 Sample plan rebuilt again, this time after a published
 plan instead of an invented tiling. No plan-format
@@ -134,7 +178,7 @@ so the wider house fits its page (see below).
 - Model: the split-bedroom ranch pattern of Houseplans
   430-10 (1,400 sq ft, 3 bed / 2 bath, living 17 x 16.5
   ft, primary 14'4" x 11'6", secondary 11'4" x 11',
-  garage 21'4" x 21'8") — the same arrangement, redrawn
+  garage 21'4" x 21'8"), the same arrangement, redrawn
   to rectangle-only rooms, not a copy of its drawings.
   Front entry into an open great room, kitchen and
   dining open to it at the rear, primary suite in its
@@ -143,7 +187,7 @@ so the wider house fits its page (see below).
 - Layout (74 x 36 ft, 1,872 sq ft living): Garage
   22 x 20 ft (440 sq ft) with a 16 ft double vehicle
   door (`swing: "none"`, an overhead door has no leaf
-  or arc — the old "garage door" was a 3 ft swing door
+  or arc, the old "garage door" was a 3 ft swing door
   on a 20 x 10 ft garage a car cannot fit in);
   Mudroom 14 x 10 ft (garage entry, laundry here);
   Living Room 22 x 18 ft with the front door on the
@@ -156,7 +200,7 @@ so the wider house fits its page (see below).
   Room serving Bedroom 3 (16 x 12 ft, front), Bathroom
   (11 x 10 ft, shared), and Bedroom 2 (11 x 14 ft,
   rear). No bedroom is reached through another room,
-  and every bedroom has an exterior window — the
+  and every bedroom has an exterior window, the
   Primary Bedroom's is on the west wall north of the
   Garage roofline, because its wall south of that line
   backs onto the Garage and a window there would open
@@ -175,7 +219,7 @@ so the wider house fits its page (see below).
   room label. Both are readable; moving dimensions
   outside narrow rooms is still a separate change.
 
-## 2.2.1 — 2026-10-31
+## 2.2.1 (2026-10-31)
 
 Sample plan rebuilt on a typical small single-story
 pattern. No code change, only the sample and its tests.
@@ -197,10 +241,10 @@ pattern. No code change, only the sample and its tests.
   Room, Garage door to the driveway.
 - The Bathroom door sits at the west end of its wall
   (2.5 ft wide) so its leaf and arc stay clear of the
-  room's centred label — a centred 3 ft door in a 6 ft
+  room's centred label, a centred 3 ft door in a 6 ft
   room drew straight through it.
 
-## 2.2.0 — 2026-10-31
+## 2.2.0 (2026-10-31)
 
 The sample plan is now a house you can actually walk
 through, plus the format support that makes it possible.
@@ -234,7 +278,7 @@ No breaking change: existing plans still validate.
   was a closed polygon, which drew straight over the
   gap a room wall had cut and hid exterior doors. It is
   now drawn edge by edge, breaking at any door lying
-  on an edge — including the reversed closing edge,
+  on an edge, including the reversed closing edge,
   where the gap interval had to be min/max-sorted or
   no gap appeared at all (caught by the new test).
 - Tests lock the circulation in: the sample's
@@ -242,7 +286,7 @@ No breaking change: existing plans still validate.
   doors, the passage is in both rooms with `"none"`,
   and no door is shared directly between two bedrooms.
 
-## 2.1.1 — 2026-10-31
+## 2.1.1 (2026-10-31)
 
 Render fixes for the artifacts in the sample render, plus the
 sample plan itself. No plan-format change.
@@ -252,7 +296,7 @@ sample plan itself. No plan-format change.
   minimum-coordinate endpoint. Previously horizontal arcs
   were offset 90 degrees (a bottom-wall door swinging in
   drew theta 90-144, north-west of its hinge, instead of
-  0-90 — the Garage door's arc landed in the title block),
+  0-90, the Garage door's arc landed in the title block),
   vertical arcs were truncated to a stylised 54 degrees,
   and a line plotted along the wall filled the wall gap
   back in, so only a stray-looking arc remained.
@@ -261,7 +305,7 @@ sample plan itself. No plan-format change.
   only, centred on the black head, so it was invisible. It
   now sits 5 points above the actual tip.
 - **Boundary labels are bounding-box dimensions** for any
-  shape, placed outside the box — not corner labels that
+  shape, placed outside the box, not corner labels that
   were wrong for non-rectangles.
 - **Sample plan fixed.** The Hallway room (identical
   rectangle to the Bathroom, so labels/walls/doors
@@ -276,7 +320,7 @@ sample plan itself. No plan-format change.
   (the Master Bedroom 12 ft line sits behind its door
   arc). Moving dimensions outside is a separate change.
 
-## 2.1.0 — 2026-10-31
+## 2.1.0 (2026-10-31)
 
 Staff-review fixes, on top of the 2.0.0 merge. Nothing here
 changes the plan format, the `floorplan` command, or the
@@ -340,7 +384,7 @@ editor's object model.
   geometry- or structure-sensitive and belong in their own
   changes on top of the contract job above.
 
-## 2.0.0 — 2026-10-28
+## 2.0.0 (2026-10-28)
 
 Merged `ss-floorplan` (Python renderer) and `ss-floor_plan_creator` (browser editor) into one repo, `floorplan-studio`, under a shared plan format (version 1). Both stacks are kept; neither was rewritten in the other's language. Squashed export: the earlier single-commit histories are intentionally not included.
 

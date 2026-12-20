@@ -8,27 +8,26 @@ page. One repo, two halves, one shared plan format: the editor is
 for drawing, the renderer is for printing, and the plan file is the
 only coupling between them.
 
-<!--
-  HERO IMAGE (to capture, not yet in the repo):
-  docs/assets/editor-hero.png — a real screenshot of the editor with
-  examples/floor_plan.json imported, the sample plan on the canvas,
-  toolbar visible, "Show Dimensions" on. 1600x900 or larger.
-  Place the live <img> tag here, directly under the description,
-  once the file exists:
-  <img src="docs/assets/editor-hero.png" alt="floorplan-studio editor with the sample plan loaded" width="800">
--->
+![floorplan-studio editor with the sample plan loaded, dark theme](docs/assets/editor-desktop-dark.png)
+
+The editor with the bundled sample plan loaded and "Show
+Dimensions" on (dark theme, desktop). The full screenshot set
+(light theme, object library, mobile emulation) is under
+[Screenshots](#screenshots).
 
 ## Description
 
 `floorplan-studio` pairs two tools that were originally separate
 projects:
 
-- **`editor/`** — an interactive Canvas editor (walls, rooms,
-  doors, windows, labels, dimensions, stairs, roads) with
-  undo/redo, pan/zoom, and 20 px/ft grid snapping. It runs with
-  no build step and exports the shared plan format as JSON or
-  YAML.
-- **`renderer/`** — a Python CLI that turns a plan (YAML or
+- **`editor/`**: an interactive editor (walls, rooms, doors,
+  windows, labels, dimensions, stairs, roads) with undo/redo,
+  pan/zoom, and 20 px/ft grid snapping. It is React +
+  TypeScript built with Vite: React owns the chrome (toolbar,
+  modals, footer), and the plan itself is drawn imperatively on
+  a canvas behind a ref, with no canvas library. It exports the
+  shared plan format as JSON or YAML.
+- **`renderer/`**: a Python CLI that turns a plan (YAML or
   JSON) into a scaled SVG, PNG, or PDF page with a title block,
   dimensions, and a north arrow.
 
@@ -53,12 +52,13 @@ with an optional `swing` of `"in"` or `"out"`. See
 - **Renderer:** Python 3.10 or newer, plus `pip`. The renderer
   depends on `matplotlib >= 3.8` and `PyYAML >= 6.0`; both are
   installed automatically by the install step below.
-- **Editor (to run it):** any modern browser and a static file
-  server. Python's built-in server is enough; no Node.js is
-  needed just to open the editor, because the built Tailwind
-  CSS is committed in `editor/dist/styles.css`.
-- **Editor (to develop it):** Node.js 20 or newer and `npm`
-  (for tests, the syntax check, and rebuilding the CSS).
+- **Editor (to run the deployed site):** any modern browser.
+  The GitHub Pages deployment is the built editor; nothing to
+  install.
+- **Editor (to develop or self-host it):** Node.js 20.19 or
+  newer and `npm`, to install dependencies and run the Vite
+  build. The build output in `editor/dist/` is plain static
+  files any web server can host.
 - **To contribute:** Git, and the test commands in
   [Local Development](#local-development).
 
@@ -90,19 +90,19 @@ pip install -e "renderer[dev]"
 
 ### Editor
 
-There is nothing to install to run it. Serve the folder and
-open it in a browser:
+Install dependencies and start the Vite dev server (it picks
+the next free port from 5173 and prints the URL):
 
 ```powershell
 cd editor
-python -m http.server 8000
-# open http://localhost:8000
+npm install
+npm run dev
 ```
 
-If you change `editor/src/tailwind.css`, rebuild the committed
-CSS (see [Local Development](#local-development)) — a fresh
-clone renders styled only because `dist/styles.css` is
-committed, and CI fails if it goes stale.
+For a production build to self-host, `npm run build` writes
+static files to `editor/dist/`; serve that folder with any
+static file server. Asset filenames are content-hashed by
+Vite, so returning browsers never run a stale module graph.
 
 ## Usage
 
@@ -122,9 +122,9 @@ pans; the mouse wheel zooms toward the cursor.
 - **Plan section** (bottom of the toolbar): **Export JSON**,
   **Export YAML**, **Import JSON**, and **Load sample**.
   Load sample loads the bundled sample house
-  (`editor/sample-plan.json`, a copy of
+  (`editor/public/sample-plan.json`, a copy of
   `examples/floor_plan.json`) straight into the canvas,
-  no file needed — the way to try the editor on the
+  no file needed: the way to try the editor on the
   Pages site. Loading a plan (Load sample, Import, or
   a restored autosave) also centres the view on it,
   zooming out to fit if needed, so a large plan does
@@ -135,15 +135,10 @@ pans; the mouse wheel zooms toward the cursor.
   restores the canvas. **Clear** empties the canvas and is
   undoable with Undo (Ctrl+Z) / Redo (Ctrl+Y).
 
-<!--
-  WORKFLOW GIF (to capture, not yet in the repo):
-  docs/assets/draw-export-render.gif — a real screen recording,
-  ~15-20 seconds, looped: draw a room in the editor, Export JSON,
-  run `floorplan render` in a terminal, open the resulting SVG.
-  Place the live <img> tag here, at the end of the Usage section,
-  once the file exists:
-  <img src="docs/assets/draw-export-render.gif" alt="Drawing a room, exporting JSON, and rendering it to SVG" width="800">
--->
+The editor has Light, Dark, and Auto themes (the icon at the
+top of the toolbar; Auto follows your system and is the
+default). Both the chrome and the canvas palette follow the
+theme.
 
 ### Rendering a plan
 
@@ -168,7 +163,7 @@ format is chosen by the file suffix (`.yaml`/`.yml`/`.json`).
 ### Example output
 
 The image below is the real output of the renderer on
-`examples/floor_plan.yaml` — not a mockup:
+`examples/floor_plan.yaml`, not a mockup:
 
 ![Rendered sample plan](docs/demo.svg)
 
@@ -176,9 +171,9 @@ The image below is the real output of the renderer on
 
 Plans are JSON or YAML with the same shape. Only `rooms` is
 required (it may be empty). All coordinates are feet, origin
-bottom-left, y increasing upwards — the opposite vertical
+bottom-left, y increasing upwards, the opposite vertical
 direction from the editor canvas, which is flipped at the
-editor boundary in `editor/modules/plan.js` (20 px/ft, lossless
+editor boundary in `editor/src/plan.ts` (20 px/ft, lossless
 both ways; the renderer centres the plan on the page, so
 exported y values being negative is fine).
 
@@ -228,30 +223,37 @@ data.
 ![Architecture: editor and renderer sharing the plan format](docs/assets/architecture.svg)
 
 The data flow is one-directional and deliberately boring:
-canvas objects → `editor/modules/plan.js` → plan v1
-(JSON/YAML) → `renderer` loader → `Plan`/`Room` →
+canvas objects, then `editor/src/plan.ts`, then plan v1
+(JSON/YAML), then the `renderer` loader, then `Plan`/`Room`, then the
 matplotlib page. The style file is a second, independent
 input to the renderer only; the editor never reads it.
 Neither half imports or calls the other, so either half can
 be replaced (a new editor, a second renderer backend) as long
 as it speaks plan v1. The format's validation lives in both
-halves today (`data_loader.py` and `plan.js: validatePlan`);
+halves today (`data_loader.py` and `plan.ts: validatePlan`);
 a JSON Schema contract is the recommended single source of
 truth for the format's shape, with the hand-written validators
 keeping only the semantic rules (axis-alignment, positive
-sizes).
+sizes). Inside the editor, canvas objects are a TypeScript
+discriminated union (`wall`, `rect`, `door`, `window`, `label`,
+`dim`, `stairs`, `road`), document state and undo history live
+in a reducer (`src/state.ts`), and `src/drawing.ts` paints the
+canvas imperatively from that state. React never renders the
+plan itself; it renders everything around it.
 
 ```text
-editor/                 Browser editor (ES modules, Tailwind 3)
-  index.html            Toolbar, canvas, modals, import/export controls
-  script.js             Event handling, history, persistence, import/export
-  modules/state.js      Shared mutable state
-  modules/drawing.js    Canvas rendering
-  modules/utils.js      Snapping, hit-testing, handles
-  modules/plan.js       Shared-format conversion + YAML serializer (pure, tested)
-  src/tailwind.css      Tailwind source
-  dist/styles.css       Built CSS, committed so a fresh clone works
-  tests/plan.test.mjs   Conversion, attachment, round-trip, YAML tests
+editor/                 Browser editor (React 19, TypeScript, Vite, Tailwind 3)
+  index.html            Page shell, theme bootstrap, font
+  src/main.tsx          React entry point
+  src/App.tsx           Canvas interaction, persistence, import/export
+  src/components/       Toolbar (with theme menu) and modals
+  src/state.ts          Document state + undo/redo reducer
+  src/drawing.ts        Imperative canvas rendering, both palettes
+  src/utils.ts          Snapping, hit-testing, handles
+  src/plan.ts           Shared-format conversion + YAML serializer (pure, tested)
+  src/theme.ts          Light/Dark/Auto mode handling
+  public/sample-plan.json  Bundled sample (copy of examples/floor_plan.json)
+  tests/                Plan conversion, reducer, utils, screenshot guard
 renderer/               Python package (matplotlib + PyYAML)
   src/floorplan/        cli, data_loader, style_loader, drawing, room, models
   tests/                Loader, rendering, CLI tests
@@ -279,7 +281,7 @@ floorplan render examples/floor_plan.json --format png --output-dir output
 ```
 
 To validate a plan against the format contract
-(`schema/plan-v1.json`, enforced in CI — needs the
+(`schema/plan-v1.json`, enforced in CI; needs the
 `jsonschema` package, which is not a renderer runtime
 dependency):
 
@@ -300,27 +302,30 @@ diff /tmp/check.json examples/floor_plan.json
 ```powershell
 cd editor
 npm install
+npm run typecheck
 npm test
-npm run check
-npm run build:css
-git diff --exit-code dist/styles.css
+npm run build
+npm run browser-check
 ```
 
-`npm test` runs the `plan.js` tests (conversion, attachment,
-round-trip, YAML). `npm run check` parses every editor script
-as an ES module without executing it. The last two commands
-are the CSS-freshness gate: after changing
-`src/tailwind.css`, rebuild and commit `dist/styles.css`,
-or CI fails. Serve with `python -m http.server 8000` and
-check canvas behaviour in a browser — canvas interaction is
-not covered by automated tests yet (see Known limits).
+`npm test` runs the vitest suites: plan conversion (attachment,
+round-trip, YAML), the undo/redo reducer, canvas utils, and a
+guard that the README screenshot set exists. `npm run build`
+typechecks and writes the production bundle to `editor/dist/`.
+`npm run browser-check` then serves that build and drives it in
+headless Chromium (draw a wall and a room, export and parse the
+JSON, undo/redo, Load sample, theme switch, place stairs); it
+needs a local Chrome/Chromium or `CHROME_PATH` set, and it is
+not part of CI. `npm run dev` serves the editor with hot reload
+for manual canvas checks.
 
 ### Before submitting a change
 
 Run the full gates from a fresh extraction, not just
 in-place: `pytest`, `ruff check renderer/src
-renderer/tests`, `npm test`, `npm run check`, the CSS
-freshness diff, and a CLI render of both example files.
+renderer/tests`, `npm run typecheck`, `npm test`,
+`npm run build`, `npm run browser-check`, and a CLI render of
+both example files.
 Keep the export's existing habit: a gate that only passes
 in your working tree has not passed.
 
@@ -332,78 +337,28 @@ publish/deploy) is the recommended next automation.
 
 ### Editor to GitHub Pages (static site)
 
-The editor is fully static: `index.html`, `script.js`,
-`modules/`, and `dist/styles.css`, with all asset and module
-paths relative, so it works under a Pages subpath
-(`https://<user>.github.io/floorplan-studio/`) as well as at
-a domain root. The one external dependency is the Inter font
-from Google Fonts; the page falls back to the system
-sans-serif font offline.
+The editor deploys to GitHub Pages from
+`.github/workflows/pages.yml`: on push to `main` touching
+`editor/**` (or the workflow itself), or on manual dispatch,
+it validates (typecheck and tests), builds with Vite, and
+deploys `editor/dist/` as three separate jobs. The build uses
+a relative base path, so it works under the project subpath
+(`https://enonymous1.github.io/floorplan-studio/`) and at a
+domain root, and Load sample fetches `sample-plan.json`
+relative to the page. The one external dependency is the Inter
+font from Google Fonts; the page falls back to the system
+sans-serif font offline. See
+[docs/workflows.md](docs/workflows.md) for every workflow and
+action.
 
-GitHub Pages' branch publishing only offers the repo root
-or `/docs`, so the editor (in `editor/`) is deployed with a
-GitHub Actions workflow, not a branch setting. Add
-`.github/workflows/pages.yml`:
-
-```yaml
-name: Pages
-on:
-  push:
-    branches: [main]
-    paths: ['editor/**', '.github/workflows/pages.yml']
-  workflow_dispatch:
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-concurrency:
-  group: pages
-  cancel-in-progress: true
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-          cache-dependency-path: editor/package-lock.json
-      - name: Install editor dependencies
-        working-directory: editor
-        run: npm ci
-      - name: Test editor
-        working-directory: editor
-        run: npm test
-      - name: Check editor syntax
-        working-directory: editor
-        run: npm run check
-      - name: Build editor CSS
-        working-directory: editor
-        run: npm run build:css
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: editor
-      - uses: actions/deploy-pages@v4
-        id: deployment
-```
-
-Then, in the repo, go to Settings → Pages → Build and
-deployment → Source: GitHub Actions. Open the published
-URL, draw a room, and Export JSON to smoke-test the
-deployment — the editor has no server component, so a
-successful page load plus one export is the whole check.
-Keep the workflow's path filter scoped to `editor/**`
-(plus the workflow file itself, so its first push
-deploys) so renderer-only changes do not redeploy the
-site. The deploy is gated on the editor's test, syntax
-check, and CSS build, and the deployed stylesheet is
-freshly built in the workflow, not just the committed
-`dist/styles.css`.
+One-time setup in the repo: Settings, Pages, Build and
+deployment, Source: GitHub Actions. Open the published URL,
+draw a room, and Export JSON to smoke-test the deployment: the
+editor has no server component, so a successful page load plus
+one export is the whole check. Keep the workflow's path filter
+scoped to `editor/**` (plus the workflow file itself, so its
+first push deploys) so renderer-only changes do not redeploy
+the site.
 
 ### Renderer to PyPI
 
@@ -435,12 +390,33 @@ than the publish command itself.
 
 ### Versioning
 
-Releases follow the version in `renderer/pyproject.toml`
-and `editor/package.json`, which are currently kept in sync
-by hand (see the staff review for the single-source fix).
-Tag a release as `vX.Y.Z` after merging, and keep
-`CHANGELOG.md` updated in the same change — the changelog
-is the release notes' source of truth.
+The editor version lives in `editor/package.json` and must
+match the top entry in `CHANGELOG.md` (CI checks this). The
+renderer version in `renderer/pyproject.toml` moves only when
+the renderer changes: 3.0.0 rewrote the editor and left the
+renderer at 2.2.5, so the two numbers are deliberately not in
+lockstep. Tag a release as `vX.Y.Z` after merging, and keep
+`CHANGELOG.md` updated in the same change; the changelog is
+the release notes' source of truth.
+
+## Screenshots
+
+Captured from the production build with the bundled sample
+plan loaded (`npm run screenshots`; device, viewport, and
+theme per shot are recorded in
+`docs/assets/screenshots-manifest.json`). Desktop shots are a
+1440x900 headless-Chromium viewport; mobile shots are Pixel 7
+device emulation, not a real device.
+
+![Editor, desktop, dark theme](docs/assets/editor-desktop-dark.png)
+
+![Editor, desktop, light theme](docs/assets/editor-desktop-light.png)
+
+![Object library dialog, dark theme](docs/assets/editor-object-library-dark.png)
+
+| Mobile, dark (emulated) | Mobile, light (emulated) |
+| --- | --- |
+| ![Editor, mobile, dark theme](docs/assets/editor-mobile-dark.png) | ![Editor, mobile, light theme](docs/assets/editor-mobile-light.png) |
 
 ## Known limits
 
@@ -458,10 +434,16 @@ is the release notes' source of truth.
 - A plan larger than the page at the style's scale is
   centred and clipped, not fitted to the page; there is no
   fit-to-page option yet.
-- The editor's canvas interaction (dragging, resizing,
-  modal flows) was verified by syntax and plan-logic tests,
-  not by driving a browser; try it in a browser before
-  relying on a new interaction.
+- The editor is desktop-first. It loads and the sample plan
+  fits on a phone-width viewport, but the fixed toolbar takes a
+  quarter of the width and drawing is mouse-driven: touch
+  drawing is not implemented, and no real-device testing has
+  been done (the mobile screenshots are device emulation).
+- Canvas interaction is covered by the headless
+  `browser-check` script (draw, export, undo/redo, sample,
+  theme, object placement), not by CI; resize/rotate handles,
+  dimension editing, and modal cancel paths are exercised by
+  hand, not by that script.
 
 ## Contributing
 
@@ -469,19 +451,20 @@ Issues and pull requests are welcome. Please run the gates
 in [Local Development](#local-development) before submitting,
 keep the plan format backward-compatible (or propose the
 version bump and migration together), and do not rewrite one
-half in the other's language — the two-stack design is
-intentional. If you change the editor's CSS source, commit
-the rebuilt `dist/styles.css` in the same change.
+half in the other's language: the two-stack design is
+intentional. If you change how the editor looks, regenerate
+the screenshots (`npm run build && npm run screenshots`) and
+look at them before committing.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
 
 ## History
 
-Version 2.0.0 merges two February 2026 projects — the Python
+Version 2.0.0 merges two February 2026 projects: the Python
 renderer (`ss-floorplan`) and the browser editor
-(`ss-floor_plan_creator`) — into this single repo,
+(`ss-floor_plan_creator`), into this single repo,
 `floorplan-studio`, under a shared plan format, keeping both
 stacks. This is a squashed export: the earlier single-commit
 histories under a student identity are intentionally not
@@ -506,7 +489,7 @@ invented tiling: a 22 x 20 ft garage with a 16 ft double
 door, mudroom garage entry, great room with a street-side
 front door, kitchen/dining open at the rear, a primary
 suite (bedroom, closet, bath) in the west wing, and a
-single-loaded hall serving the east bedrooms — drawn at
+single-loaded hall serving the east bedrooms, drawn at
 1/8" on a landscape sheet so the 74 ft house fits its
 page. Version 2.2.3 rebuilds the sample again, after
 the reference plan supplied with it (68 x 34.5 ft):
@@ -519,4 +502,8 @@ for what changed and what was removed. Version 2.2.4
 adds the GitHub Pages workflow for the editor and a
 Load sample button that loads the bundled sample house
 into the canvas, so the Pages site is usable without
-hunting down an example file first.
+hunting down an example file first. Version 3.0.0 rewrites
+the editor in React and TypeScript (Vite build, reducer
+state, typed plan conversion, Light/Dark/Auto themes) with
+the canvas still imperative and the plan format and Python
+renderer unchanged.

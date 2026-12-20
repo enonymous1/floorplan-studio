@@ -1,14 +1,16 @@
-// Write a golden plan JSON built with plan.js, for the CI contract job:
-// the Python renderer must render what the editor exports. The objects
-// below exercise a room, an attached door (on the room's bottom edge
-// after the canvas Y flip), and a standalone wall.
+// Write a golden plan JSON built with src/plan.ts, for the CI
+// contract job: the Python renderer must render what the editor
+// exports. The objects below exercise a room, an attached door
+// (on the room's bottom edge after the canvas Y flip), and a
+// standalone wall.
 //
-// Usage: node scripts/export-golden.mjs [output-path]
+// Usage: npm run export-golden -- [output-path]
 // Defaults to golden-plan.json in the current working directory.
 import { writeFileSync } from 'node:fs';
-import { editorObjectsToPlan } from '../modules/plan.js';
+import { editorObjectsToPlan } from '../src/plan';
+import type { EditorObject } from '../src/plan';
 
-const objects = [
+const objects: EditorObject[] = [
   { type: 'rect', name: 'Room 1', x: 0, y: 0, w: 400, h: 300 },
   {
     type: 'door', x1: 200, y1: 300, x2: 260, y2: 300,

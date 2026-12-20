@@ -24,37 +24,103 @@ export const PLAN_VERSION = 1;
 
 const TOLERANCE_FT = 0.01;
 
-function isNumber(value) {
+export type Point = [number, number];
+export type Segment = [Point, Point];
+export type RectTuple = [number, number, number, number];
+export type Swing = 'in' | 'out' | 'none';
+
+export interface PlanOpening {
+  pos: Segment;
+  swing?: Swing;
+  editor?: { swingDirection: number; hingeAtStart: boolean };
+}
+
+export interface PlanRoom {
+  name: string;
+  rect: RectTuple;
+  doors?: PlanOpening[];
+  windows?: PlanOpening[];
+}
+
+export interface Plan {
+  version: typeof PLAN_VERSION;
+  title?: string | undefined;
+  address?: string | undefined;
+  date?: string | undefined;
+  boundary?: Point[];
+  rooms: PlanRoom[];
+  walls?: { pos: Segment }[];
+  openings?: (PlanOpening & { kind: 'door' | 'window' })[];
+  labels?: { text: string; point: Point; rotation?: number }[];
+  dimensions?: { pos: Segment; label?: string }[];
+  objects?: { kind: 'stairs' | 'road'; rect: RectTuple; label?: string }[];
+}
+
+export interface PlanMeta {
+  title: string | null;
+  address: string | null;
+  date: string | null;
+}
+
+// Editor canvas objects, in pixels. A discriminated union on
+// `type`: segment objects carry endpoints, rect objects carry a
+// corner plus size, labels carry a point. Nothing outside this
+// union exists on the canvas.
+interface SegmentObject { x1: number; y1: number; x2: number; y2: number }
+export interface WallObject extends SegmentObject { type: 'wall' }
+export interface WindowObject extends SegmentObject { type: 'window' }
+export interface DoorObject extends SegmentObject {
+  type: 'door';
+  swingDirection: number;
+  hingeAtStart: boolean;
+  swing?: Swing;
+}
+export interface DimObject extends SegmentObject { type: 'dim'; dist: string }
+interface RectObject { x: number; y: number; w: number; h: number }
+export interface RoomObject extends RectObject { type: 'rect'; name?: string }
+export interface StairsObject extends RectObject { type: 'stairs'; label?: string }
+export interface RoadObject extends RectObject { type: 'road'; label?: string }
+export interface LabelObject { type: 'label'; text: string; x: number; y: number; rotation: number }
+
+export type EditorObject =
+  | WallObject | WindowObject | DoorObject | DimObject
+  | RoomObject | StairsObject | RoadObject | LabelObject;
+export type SegmentLike = WallObject | WindowObject | DoorObject | DimObject;
+export type RectLike = RoomObject | StairsObject | RoadObject;
+export type PlacedObject = StairsObject | RoadObject;
+
+
+function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-function isPoint(value) {
+function isPoint(value: unknown): value is Point {
   return Array.isArray(value) && value.length === 2 && value.every(isNumber);
 }
 
-function isSegment(value) {
+function isSegment(value: unknown): value is Segment {
   return Array.isArray(value) && value.length === 2 && value.every(isPoint);
 }
 
-function isAxisAligned(segment) {
+function isAxisAligned(segment: Segment): boolean {
   const [[x1, y1], [x2, y2]] = segment;
   return Math.abs(x1 - x2) < 1e-9 || Math.abs(y1 - y2) < 1e-9;
 }
 
 // -0 breaks deepStrictEqual and JSON round trips; normalize it away.
-function nz(value) {
+function nz(value: number): number {
   return value === 0 ? 0 : value;
 }
 
-function pxToFt(x, y, pixelsPerFoot) {
+function pxToFt(x: number, y: number, pixelsPerFoot: number): Point {
   return [nz(x / pixelsPerFoot), nz(-y / pixelsPerFoot)];
 }
 
-function ftToPx(x, y, pixelsPerFoot) {
+function ftToPx(x: number, y: number, pixelsPerFoot: number): Point {
   return [nz(x * pixelsPerFoot), nz(-y * pixelsPerFoot)];
 }
 
-function rectPxToFt(rect, pixelsPerFoot) {
+function rectPxToFt(rect: RectObject, pixelsPerFoot: number): RectTuple {
   return [
     nz(rect.x / pixelsPerFoot),
     nz(-(rect.y + rect.h) / pixelsPerFoot),
@@ -63,7 +129,7 @@ function rectPxToFt(rect, pixelsPerFoot) {
   ];
 }
 
-function rectFtToPx(rect, pixelsPerFoot) {
+function rectFtToPx(rect: RectTuple, pixelsPerFoot: number): RectObject {
   return {
     x: nz(rect[0] * pixelsPerFoot),
     y: nz(-(rect[1] + rect[3]) * pixelsPerFoot),
@@ -72,93 +138,102 @@ function rectFtToPx(rect, pixelsPerFoot) {
   };
 }
 
-function segmentPxToFt(segment, pixelsPerFoot) {
-  return segment.map(([x, y]) => pxToFt(x, y, pixelsPerFoot));
+function segmentPxToFt(segment: Segment, pixelsPerFoot: number): Segment {
+  return segment.map(([x, y]) => pxToFt(x, y, pixelsPerFoot)) as Segment;
 }
 
-function segmentFtToPx(segment, pixelsPerFoot) {
-  return segment.map(([x, y]) => ftToPx(x, y, pixelsPerFoot));
+function segmentFtToPx(segment: Segment, pixelsPerFoot: number): Segment {
+  return segment.map(([x, y]) => ftToPx(x, y, pixelsPerFoot)) as Segment;
 }
 
 // Validate a parsed plan object. Returns an array of error strings
 // (empty when valid). Used by parsePlanJson and by the tests.
-export function validatePlan(plan) {
-  const errors = [];
+export function validatePlan(plan: unknown): string[] {
+  const errors: string[] = [];
   if (!plan || typeof plan !== 'object' || Array.isArray(plan)) {
     return ['Plan must be an object'];
   }
-  if (plan.version !== undefined && plan.version !== PLAN_VERSION) {
-    errors.push(`Unsupported plan version: ${plan.version} (expected ${PLAN_VERSION})`);
+  const p = plan as Record<string, unknown>;
+  if (p.version !== undefined && p.version !== PLAN_VERSION) {
+    errors.push(`Unsupported plan version: ${String(p.version)} (expected ${PLAN_VERSION})`);
   }
-  if (!Array.isArray(plan.rooms)) {
+  if (!Array.isArray(p.rooms)) {
     errors.push("Plan must contain a 'rooms' array");
     return errors;
   }
-  const checkOpening = (opening, where) => {
+  const checkOpening = (opening: unknown, where: string) => {
     if (!opening || typeof opening !== 'object') {
       errors.push(`${where} must be an object`);
       return;
     }
-    if (!isSegment(opening.pos) || !isAxisAligned(opening.pos)) {
+    const o = opening as Record<string, unknown>;
+    if (!isSegment(o.pos) || !isAxisAligned(o.pos)) {
       errors.push(`${where} pos must be a horizontal or vertical [[x1, y1], [x2, y2]] segment`);
     }
     // 'none' is an open passageway: a wall gap with no leaf or arc.
-    if (opening.swing !== undefined && opening.swing !== 'in' && opening.swing !== 'out' && opening.swing !== 'none') {
+    if (o.swing !== undefined && o.swing !== 'in' && o.swing !== 'out' && o.swing !== 'none') {
       errors.push(`${where} swing must be 'in', 'out', or 'none'`);
     }
   };
-  plan.rooms.forEach((room, i) => {
+  const asArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+  p.rooms.forEach((room: unknown, i: number) => {
     if (!room || typeof room !== 'object') {
       errors.push(`Room ${i} must be an object`);
       return;
     }
-    if (typeof room.name !== 'string' || !room.name) {
+    const r = room as Record<string, unknown>;
+    if (typeof r.name !== 'string' || !r.name) {
       errors.push(`Room ${i} must have a non-empty 'name'`);
     }
-    if (!Array.isArray(room.rect) || room.rect.length !== 4 || !room.rect.every(isNumber)
-      || room.rect[2] <= 0 || room.rect[3] <= 0) {
-      errors.push(`Room '${room.name}' rect must be [x, y, width, height] with positive size`);
+    if (!Array.isArray(r.rect) || r.rect.length !== 4 || !r.rect.every(isNumber)
+      || (r.rect[2] as number) <= 0 || (r.rect[3] as number) <= 0) {
+      errors.push(`Room '${String(r.name)}' rect must be [x, y, width, height] with positive size`);
     }
-    (room.doors || []).forEach((door, j) => checkOpening(door, `Room '${room.name}' door ${j}`));
-    (room.windows || []).forEach((win, j) => checkOpening(win, `Room '${room.name}' window ${j}`));
+    asArray(r.doors).forEach((door, j) => checkOpening(door, `Room '${String(r.name)}' door ${j}`));
+    asArray(r.windows).forEach((win, j) => checkOpening(win, `Room '${String(r.name)}' window ${j}`));
   });
-  if (plan.boundary !== undefined && plan.boundary !== null) {
-    if (!Array.isArray(plan.boundary) || plan.boundary.length < 3
-      || !plan.boundary.every(isPoint)) {
+  if (p.boundary !== undefined && p.boundary !== null) {
+    if (!Array.isArray(p.boundary) || p.boundary.length < 3
+      || !p.boundary.every(isPoint)) {
       errors.push("'boundary' must be a list of at least 3 [x, y] points");
     }
   }
-  (plan.walls || []).forEach((wall, i) => {
-    if (!wall || !isSegment(wall.pos)) errors.push(`Wall ${i} pos must be [[x1, y1], [x2, y2]]`);
+  asArray(p.walls).forEach((wall, i) => {
+    const w = wall as Record<string, unknown> | null;
+    if (!w || !isSegment(w.pos)) errors.push(`Wall ${i} pos must be [[x1, y1], [x2, y2]]`);
   });
-  (plan.openings || []).forEach((opening, i) => {
-    if (!opening || (opening.kind !== 'door' && opening.kind !== 'window')) {
+  asArray(p.openings).forEach((opening, i) => {
+    const o = opening as Record<string, unknown> | null;
+    if (!o || (o.kind !== 'door' && o.kind !== 'window')) {
       errors.push(`Opening ${i} kind must be 'door' or 'window'`);
     }
     checkOpening(opening, `Opening ${i}`);
   });
-  (plan.labels || []).forEach((label, i) => {
-    if (!label || typeof label.text !== 'string' || !isPoint(label.point)) {
+  asArray(p.labels).forEach((label, i) => {
+    const l = label as Record<string, unknown> | null;
+    if (!l || typeof l.text !== 'string' || !isPoint(l.point)) {
       errors.push(`Label ${i} must have 'text' and a [x, y] 'point'`);
     }
   });
-  (plan.dimensions || []).forEach((dim, i) => {
-    if (!dim || !isSegment(dim.pos)) errors.push(`Dimension ${i} pos must be [[x1, y1], [x2, y2]]`);
+  asArray(p.dimensions).forEach((dim, i) => {
+    const d = dim as Record<string, unknown> | null;
+    if (!d || !isSegment(d.pos)) errors.push(`Dimension ${i} pos must be [[x1, y1], [x2, y2]]`);
   });
-  (plan.objects || []).forEach((obj, i) => {
-    if (!obj || (obj.kind !== 'stairs' && obj.kind !== 'road')
-      || !Array.isArray(obj.rect) || obj.rect.length !== 4 || !obj.rect.every(isNumber)) {
+  asArray(p.objects).forEach((obj, i) => {
+    const o = obj as Record<string, unknown> | null;
+    if (!o || (o.kind !== 'stairs' && o.kind !== 'road')
+      || !Array.isArray(o.rect) || o.rect.length !== 4 || !o.rect.every(isNumber)) {
       errors.push(`Object ${i} must have kind 'stairs'/'road' and a 4-number rect`);
     }
   });
   return errors;
 }
 
-function findRoomForSegment(segment, rooms) {
+function findRoomForSegment(segment: Segment, rooms: PlanRoom[]): number {
   const [[x1, y1], [x2, y2]] = segment;
   const horizontal = Math.abs(y1 - y2) < 1e-9;
   for (let index = 0; index < rooms.length; index += 1) {
-    const [rx, ry, rw, rh] = rooms[index].rect;
+    const [rx, ry, rw, rh] = rooms[index]!.rect;
     if (horizontal) {
       const onTop = Math.abs(y1 - (ry + rh)) <= TOLERANCE_FT;
       const onBottom = Math.abs(y1 - ry) <= TOLERANCE_FT;
@@ -178,23 +253,33 @@ function findRoomForSegment(segment, rooms) {
   return -1;
 }
 
-export function editorObjectsToPlan(objects, options = {}) {
+export interface EditorToPlanOptions {
+  pixelsPerFoot?: number;
+  title?: string | undefined;
+  address?: string | undefined;
+  date?: string | undefined;
+  boundary?: Point[] | null;
+}
+
+export function editorObjectsToPlan(
+  objects: EditorObject[],
+  options: EditorToPlanOptions = {},
+): Plan {
   const pixelsPerFoot = options.pixelsPerFoot || PIXELS_PER_FOOT;
-  const rooms = [];
-  const walls = [];
-  const openings = [];
-  const labels = [];
-  const dimensions = [];
-  const planObjects = [];
-  const pending = [];
+  const rooms: PlanRoom[] = [];
+  const walls: { pos: Segment }[] = [];
+  const openings: (PlanOpening & { kind: 'door' | 'window' })[] = [];
+  const labels: { text: string; point: Point; rotation: number }[] = [];
+  const dimensions: { pos: Segment; label?: string }[] = [];
+  const planObjects: { kind: 'stairs' | 'road'; rect: RectTuple; label?: string }[] = [];
+  const pending: (DoorObject | WindowObject)[] = [];
 
   let roomCount = 0;
-  for (const obj of objects || []) {
-    if (!obj || typeof obj !== 'object') continue;
+  for (const obj of objects) {
     if (obj.type === 'rect') {
       roomCount += 1;
       rooms.push({
-        name: typeof obj.name === 'string' && obj.name ? obj.name : `Room ${roomCount}`,
+        name: obj.name ? obj.name : `Room ${roomCount}`,
         rect: rectPxToFt(obj, pixelsPerFoot),
         doors: [],
         windows: [],
@@ -209,10 +294,11 @@ export function editorObjectsToPlan(objects, options = {}) {
     } else if (obj.type === 'dim') {
       dimensions.push({
         pos: segmentPxToFt([[obj.x1, obj.y1], [obj.x2, obj.y2]], pixelsPerFoot),
-        label: obj.dist || undefined,
+        ...(obj.dist ? { label: obj.dist } : {}),
       });
     } else if (obj.type === 'stairs' || obj.type === 'road') {
-      const entry = { kind: obj.type, rect: rectPxToFt(obj, pixelsPerFoot) };
+      const entry: { kind: 'stairs' | 'road'; rect: RectTuple; label?: string } =
+        { kind: obj.type, rect: rectPxToFt(obj, pixelsPerFoot) };
       if (obj.label) entry.label = obj.label;
       planObjects.push(entry);
     }
@@ -222,7 +308,7 @@ export function editorObjectsToPlan(objects, options = {}) {
 
   for (const obj of pending) {
     const pos = segmentPxToFt([[obj.x1, obj.y1], [obj.x2, obj.y2]], pixelsPerFoot);
-    const entry = { pos };
+    const entry: PlanOpening = { pos };
     if (obj.type === 'door') {
       if (obj.swing !== undefined) entry.swing = obj.swing;
       if (obj.swingDirection !== undefined || obj.hingeAtStart !== undefined) {
@@ -234,14 +320,15 @@ export function editorObjectsToPlan(objects, options = {}) {
     }
     const roomIndex = findRoomForSegment(pos, rooms);
     if (roomIndex >= 0) {
-      if (obj.type === 'door') rooms[roomIndex].doors.push(entry);
-      else rooms[roomIndex].windows.push(entry);
+      if (obj.type === 'door') rooms[roomIndex]!.doors!.push(entry);
+      else rooms[roomIndex]!.windows!.push(entry);
     } else {
       openings.push({ kind: obj.type, ...entry });
     }
   }
 
-  const plan = { version: PLAN_VERSION };
+  // Key order matches the pre-TypeScript export exactly.
+  const plan = { version: PLAN_VERSION } as Plan;
   if (options.title) plan.title = options.title;
   if (options.address) plan.address = options.address;
   if (options.date) plan.date = options.date;
@@ -255,13 +342,22 @@ export function editorObjectsToPlan(objects, options = {}) {
   return plan;
 }
 
-export function planToEditorObjects(plan, options = {}) {
+export interface PlanToEditorResult {
+  objects: EditorObject[];
+  boundary: Point[] | null;
+  meta: PlanMeta;
+}
+
+export function planToEditorObjects(
+  plan: Plan,
+  options: { pixelsPerFoot?: number } = {},
+): PlanToEditorResult {
   const errors = validatePlan(plan);
   if (errors.length) {
     throw new Error(`Invalid plan: ${errors.join('; ')}`);
   }
   const pixelsPerFoot = options.pixelsPerFoot || PIXELS_PER_FOOT;
-  const objects = [];
+  const objects: EditorObject[] = [];
   // A shared door/window is one physical opening, even though a
   // hand-written plan lists it in both rooms (paired, with
   // opposite swings). Without dedupe, importing such a plan
@@ -269,8 +365,8 @@ export function planToEditorObjects(plan, options = {}) {
   // and exporting then listed the door twice in the first
   // room and not at all in the second. The first listing
   // wins; its swing is the one the canvas object carries.
-  const seenSegments = new Set();
-  const isNewSegment = (type, x1, y1, x2, y2) => {
+  const seenSegments = new Set<string>();
+  const isNewSegment = (type: string, x1: number, y1: number, x2: number, y2: number) => {
     const key = `${type}:${x1},${y1},${x2},${y2}`;
     if (seenSegments.has(key)) return false;
     seenSegments.add(key);
@@ -279,12 +375,12 @@ export function planToEditorObjects(plan, options = {}) {
 
   for (const room of plan.rooms) {
     const rect = rectFtToPx(room.rect, pixelsPerFoot);
-    const rectObj = { type: 'rect', name: room.name, ...rect };
+    const rectObj: RoomObject = { type: 'rect', name: room.name, ...rect };
     objects.push(rectObj);
     for (const door of room.doors || []) {
       const [[x1, y1], [x2, y2]] = segmentFtToPx(door.pos, pixelsPerFoot);
       if (!isNewSegment('door', x1, y1, x2, y2)) continue;
-      const doorObj = { type: 'door', x1, y1, x2, y2, swingDirection: 1, hingeAtStart: true };
+      const doorObj: DoorObject = { type: 'door', x1, y1, x2, y2, swingDirection: 1, hingeAtStart: true };
       if (door.editor) {
         if (door.editor.swingDirection !== undefined) doorObj.swingDirection = door.editor.swingDirection;
         if (door.editor.hingeAtStart !== undefined) doorObj.hingeAtStart = door.editor.hingeAtStart;
@@ -306,7 +402,7 @@ export function planToEditorObjects(plan, options = {}) {
     const [[x1, y1], [x2, y2]] = segmentFtToPx(opening.pos, pixelsPerFoot);
     if (opening.kind === 'door') {
       if (!isNewSegment('door', x1, y1, x2, y2)) continue;
-      const doorObj = { type: 'door', x1, y1, x2, y2, swingDirection: 1, hingeAtStart: true };
+      const doorObj: DoorObject = { type: 'door', x1, y1, x2, y2, swingDirection: 1, hingeAtStart: true };
       if (opening.editor) {
         if (opening.editor.swingDirection !== undefined) doorObj.swingDirection = opening.editor.swingDirection;
         if (opening.editor.hingeAtStart !== undefined) doorObj.hingeAtStart = opening.editor.hingeAtStart;
@@ -332,14 +428,14 @@ export function planToEditorObjects(plan, options = {}) {
   }
   for (const obj of plan.objects || []) {
     const rect = rectFtToPx(obj.rect, pixelsPerFoot);
-    const entry = { type: obj.kind, ...rect };
+    const entry: PlacedObject = { type: obj.kind, ...rect };
     if (obj.label) entry.label = obj.label;
     objects.push(entry);
   }
 
   return {
     objects,
-    boundary: plan.boundary ? plan.boundary.map(([x, y]) => [x, y]) : null,
+    boundary: plan.boundary ? plan.boundary.map(([x, y]): Point => [x, y]) : null,
     meta: {
       title: plan.title || null,
       address: plan.address || null,
@@ -348,11 +444,11 @@ export function planToEditorObjects(plan, options = {}) {
   };
 }
 
-export function planToJson(plan) {
+export function planToJson(plan: Plan): string {
   return `${JSON.stringify(plan, null, 2)}\n`;
 }
 
-function yamlScalar(value) {
+function yamlScalar(value: unknown): string {
   if (value === null || value === undefined) return 'null';
   if (typeof value === 'boolean') return value ? 'true' : 'false';
   if (typeof value === 'number') return String(value);
@@ -367,12 +463,12 @@ function yamlScalar(value) {
   return `'${text.replace(/'/g, "''")}'`;
 }
 
-function isScalarArray(value) {
+function isScalarArray(value: unknown): value is (string | number | boolean | null)[] {
   return Array.isArray(value)
     && value.every((v) => v === null || ['string', 'number', 'boolean'].includes(typeof v));
 }
 
-function yamlLines(value, indent, lines) {
+function yamlLines(value: unknown, indent: number, lines: string[]): void {
   const pad = '  '.repeat(indent);
   if (Array.isArray(value)) {
     if (value.length === 0) {
@@ -383,9 +479,9 @@ function yamlLines(value, indent, lines) {
       if (isScalarArray(item)) {
         lines.push(`${pad}- [${item.map(yamlScalar).join(', ')}]`);
       } else if (item !== null && typeof item === 'object') {
-        const sub = [];
+        const sub: string[] = [];
         yamlLines(item, indent + 1, sub);
-        lines.push(`${pad}- ${sub[0].slice((indent + 1) * 2)}`);
+        lines.push(`${pad}- ${sub[0]!.slice((indent + 1) * 2)}`);
         lines.push(...sub.slice(1));
       } else {
         lines.push(`${pad}- ${yamlScalar(item)}`);
@@ -419,22 +515,22 @@ function yamlLines(value, indent, lines) {
   lines.push(`${pad}${yamlScalar(value)}`);
 }
 
-export function serializePlanYaml(plan) {
-  const lines = [];
+export function serializePlanYaml(plan: Plan): string {
+  const lines: string[] = [];
   yamlLines(plan, 0, lines);
   return `${lines.join('\n')}\n`;
 }
 
-export function parsePlanJson(text) {
-  let parsed;
+export function parsePlanJson(text: string): Plan {
+  let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch (err) {
-    throw new Error(`Could not parse plan JSON: ${err.message}`);
+    throw new Error(`Could not parse plan JSON: ${(err as Error).message}`);
   }
   const errors = validatePlan(parsed);
   if (errors.length) {
     throw new Error(`Invalid plan: ${errors.join('; ')}`);
   }
-  return parsed;
+  return parsed as Plan;
 }

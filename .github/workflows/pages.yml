@@ -16,11 +16,11 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
-  deploy:
+  # Validate, build, and deploy are separate jobs: upload and
+  # deploy in one job can hit the "Found 0 artifact(s)"
+  # transient, and a split deploy job can simply be re-run.
+  validate:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,24 +28,41 @@ jobs:
           node-version: 20
           cache: npm
           cache-dependency-path: editor/package-lock.json
-      # Gate the deploy on the editor's own gates, and build
-      # the CSS here so the deployed stylesheet is freshly
-      # built, not just whatever dist/styles.css is committed.
       - name: Install editor dependencies
         working-directory: editor
         run: npm ci
+      - name: Typecheck editor
+        working-directory: editor
+        run: npm run typecheck
       - name: Test editor
         working-directory: editor
         run: npm test
-      - name: Check editor syntax
+  build:
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: editor/package-lock.json
+      - name: Install editor dependencies
         working-directory: editor
-        run: npm run check
-      - name: Build editor CSS
+        run: npm ci
+      - name: Build editor (Vite)
         working-directory: editor
-        run: npm run build:css
+        run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: editor
+          path: editor/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - uses: actions/deploy-pages@v4
         id: deployment

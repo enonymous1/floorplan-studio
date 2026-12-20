@@ -41,17 +41,15 @@ jobs:
       - name: Install
         working-directory: editor
         run: npm ci
+      - name: Typecheck
+        working-directory: editor
+        run: npm run typecheck
       - name: Test
         working-directory: editor
         run: npm test
-      - name: Syntax check
+      - name: Production build
         working-directory: editor
-        run: npm run check
-      - name: CSS freshness
-        working-directory: editor
-        run: |
-          npm run build:css
-          git diff --exit-code dist/styles.css
+        run: npm run build
 
   # The two halves share only the plan format, so CI must run them
   # together: the editor's export has to validate against the schema
@@ -67,16 +65,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Versions agree (pyproject vs package.json)
+      - name: Editor version matches the changelog
         run: |
           python - <<'EOF'
           import json, re
           from pathlib import Path
-          py = Path("renderer/pyproject.toml").read_text(encoding="utf-8")
-          py_version = re.search(r'^version = "([^"]+)"', py, re.M).group(1)
           js_version = json.loads(Path("editor/package.json").read_text(encoding="utf-8"))["version"]
-          assert py_version == js_version, f"pyproject {py_version} != package.json {js_version}"
-          print(f"versions agree: {py_version}")
+          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          top = re.search(r"^## ([0-9]+\.[0-9]+\.[0-9]+)", changelog, re.M).group(1)
+          assert js_version == top, f"package.json {js_version} != CHANGELOG top {top}"
+          print(f"editor version {js_version} matches CHANGELOG")
           EOF
       - name: Validate examples against the plan schema
         run: |
@@ -84,7 +82,7 @@ jobs:
           python scripts/check-schema.py examples/floor_plan.yaml examples/floor_plan.json
       - name: Editor export renders in Python
         run: |
-          cd editor && npm ci && node scripts/export-golden.mjs golden-plan.json
+          cd editor && npm ci && npm run export-golden -- golden-plan.json
           cd ..
           pip install -e renderer
           python scripts/check-schema.py editor/golden-plan.json
@@ -96,5 +94,6 @@ jobs:
           diff /tmp/check.json examples/floor_plan.json
       # The editor's Load sample button fetches this file, so
       # it must stay identical to the example JSON twin.
+      # Vite copies editor/public/ into the build verbatim.
       - name: Editor sample is the example JSON
-        run: diff examples/floor_plan.json editor/sample-plan.json
+        run: diff examples/floor_plan.json editor/public/sample-plan.json

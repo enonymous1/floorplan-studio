@@ -1,0 +1,55 @@
+{
+  "generated": "2026-12-20T04:02:04.920Z",
+  "shots": [
+    {
+      "file": "editor-desktop-dark.png",
+      "label": "Sample plan loaded, Show Dimensions on",
+      "theme": "dark",
+      "device": "Desktop Chrome (headless Chromium, emulated viewport)",
+      "viewport": "1440x900",
+      "deviceScaleFactor": 1,
+      "touch": false,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+    },
+    {
+      "file": "editor-desktop-light.png",
+      "label": "Sample plan loaded, Show Dimensions on",
+      "theme": "light",
+      "device": "Desktop Chrome (headless Chromium, emulated viewport)",
+      "viewport": "1440x900",
+      "deviceScaleFactor": 1,
+      "touch": false,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+    },
+    {
+      "file": "editor-object-library-dark.png",
+      "label": "Object library dialog over the sample plan",
+      "theme": "dark",
+      "device": "Desktop Chrome (headless Chromium, emulated viewport)",
+      "viewport": "1440x900",
+      "deviceScaleFactor": 1,
+      "touch": false,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+    },
+    {
+      "file": "editor-mobile-dark.png",
+      "label": "Sample plan loaded",
+      "theme": "dark",
+      "device": "Pixel 7 (Playwright device emulation, not a real device)",
+      "viewport": "412x839",
+      "deviceScaleFactor": 2.625,
+      "touch": true,
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Mobile Safari/537.36"
+    },
+    {
+      "file": "editor-mobile-light.png",
+      "label": "Sample plan loaded",
+      "theme": "light",
+      "device": "Pixel 7 (Playwright device emulation, not a real device)",
+      "viewport": "412x839",
+      "deviceScaleFactor": 2.625,
+      "touch": true,
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Mobile Safari/537.36"
+    }
+  ]
+}

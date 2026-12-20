@@ -1,0 +1,113 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Editor chrome. Layout and colors mostly live in Tailwind
+   classes in the components; this file keeps what utilities
+   cannot express: the toolbar geometry, tool-button states,
+   canvas cursors, the dimension editor, and themed scrollbars.
+   Dark values are the pre-React editor's palette. */
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  font-family: 'Inter', sans-serif;
+  overflow: hidden;
+  margin: 0;
+}
+
+/* Thin themed scrollbars, stable gutter, site-wide. */
+* {
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  scrollbar-color: rgba(99, 102, 241, 0.55) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.55);
+  border-radius: 4px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#toolbar {
+  width: 104px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.tool-btn {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: transparent;
+  color: #4338ca;
+  border: none;
+  cursor: pointer;
+}
+
+.dark .tool-btn {
+  color: #c7d2fe;
+}
+
+.tool-btn.small {
+  width: 36px;
+  height: 36px;
+}
+
+.tool-btn:hover {
+  background: rgba(99, 102, 241, 0.12);
+}
+
+.tool-btn.active {
+  background-color: #6366f1;
+  color: white;
+}
+
+.tool-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: transparent;
+}
+
+.tool-btn:disabled:hover {
+  background-color: transparent;
+}
+
+#canvas-container canvas {
+  display: block;
+}
+
+#floorPlanCanvas {
+  cursor: crosshair;
+  touch-action: none;
+  display: block;
+}
+
+.custom-cursor-eraser {
+  cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.24 7.76l-4.5-4.5a2 2 0 0 0-2.83 0L6 10.17l-4 4 2.83 2.83 4-4L15.83 20a2 2 0 0 0 2.83 0l2.41-2.41a2 2 0 0 0 0-2.83l-4.83-4.83z"/><path d="m22 2-2.5 2.5"/><path d="m14 6 6 6"/></svg>') 12 12, auto;
+}
+
+#dimension-editor {
+  position: absolute;
+  background-color: #1f2937;
+  color: #fcd34d;
+  border: 1px solid #fcd34d;
+  border-radius: 4px;
+  padding: 2px 4px;
+  font-family: 'Inter', sans-serif;
+  outline: none;
+  z-index: 100;
+}

@@ -1,7 +1,7 @@
 """Validate plan files (YAML/JSON) against schema/plan-v1.json.
 
-CI contract job only — the runtime validators in
-renderer/src/floorplan/data_loader.py and editor/modules/plan.js
+CI contract job only. The runtime validators in
+renderer/src/floorplan/data_loader.py and editor/src/plan.ts
 remain the enforcement point inside the programs. Requires the
 ``jsonschema`` package (installed in the CI job, not a runtime
 dependency of the renderer).

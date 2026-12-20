@@ -16,11 +16,11 @@
   <text x="40" y="60" class="title">Browser editor</text>
   <text x="40" y="88" class="line">Canvas UI · toolbar · modals</text>
   <text x="40" y="110" class="line">state.js · drawing.js · utils.js</text>
-  <text x="40" y="132" class="line">plan.js — canvas ↔ plan conversion</text>
+  <text x="40" y="132" class="line">plan.ts: canvas to plan conversion</text>
   <text x="40" y="154" class="line">autosave to localStorage (plan shape)</text>
 
   <rect x="320" y="30" width="260" height="150" class="box-alt"/>
-  <text x="340" y="60" class="title">Plan v1 — JSON / YAML</text>
+  <text x="340" y="60" class="title">Plan v1: JSON / YAML</text>
   <text x="340" y="88" class="line">feet · bottom-left origin, y up</text>
   <text x="340" y="110" class="line">rooms · walls · openings</text>
   <text x="340" y="132" class="line">labels · dimensions · objects</text>
