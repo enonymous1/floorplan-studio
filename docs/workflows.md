@@ -60,7 +60,6 @@ Actions used, in addition to checkout and setup-node above:
 
 Grouped monthly update checks for pip (`renderer/`), npm
 (`editor/`), and GitHub Actions (repo root): one combined
-pull request per ecosystem per month. Tailwind major
-updates are ignored until the Tailwind 4 migration is
-chosen deliberately. Dependabot is a GitHub-native service,
-not a workflow; it opens pull requests that CI then gates.
+pull request per ecosystem per month. Dependabot is a
+GitHub-native service, not a workflow; it opens pull
+requests that CI then gates.

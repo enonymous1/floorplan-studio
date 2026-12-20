@@ -18,13 +18,6 @@ updates:
       npm:
         patterns:
           - "*"
-    ignore:
-      # Tailwind 4 is a migration (CSS-first config, the
-      # @tailwind directives go away), not a bump. Hold major
-      # updates until that migration is chosen deliberately;
-      # minor and patch updates within 3.x still flow.
-      - dependency-name: tailwindcss
-        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

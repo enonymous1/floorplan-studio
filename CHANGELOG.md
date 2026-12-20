@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.0.7 (2026-12-20)
+
+- **Tailwind CSS 4 migration.** The editor moves from
+  Tailwind 3.4.17 to 4.3.5 with the `@tailwindcss/vite`
+  plugin: `@import "tailwindcss"` replaces the `@tailwind`
+  directives in `src/index.css`, and a `@custom-variant`
+  keeps `dark:` following the `.dark` class toggle instead
+  of the OS media query. `tailwind.config.cjs`,
+  `postcss.config.cjs`, and the postcss/autoprefixer dev
+  dependencies are gone; the old config had an empty theme
+  extension and no plugins, so nothing else carried over.
+  Button pointer cursor, which Tailwind 4 preflight no
+  longer sets, is restored in a base layer. The Dependabot
+  tailwindcss major ignore added in 3.0.6 is removed now
+  that the migration has landed.
+- Plan format v1, the schema, and the Python renderer are
+  unchanged.
+
 ## 3.0.6 (2026-12-20)
 
 - **Dependency bumps landed in one commit, Dependabot

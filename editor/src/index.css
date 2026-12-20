@@ -1,6 +1,18 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+/* dark: follows the .dark class theme.ts toggles on <html>,
+   not the OS media query (Tailwind 4 defaults to the media
+   query; the old config used darkMode: 'class'). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tailwind 4 preflight dropped the pointer cursor on buttons
+   that v3 set. Restore it so Plan/modal/theme buttons keep
+   their affordance; .tool-btn already sets it explicitly. */
+@layer base {
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 /* Editor chrome. Layout and colors mostly live in Tailwind
    classes in the components; this file keeps what utilities

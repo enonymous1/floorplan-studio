@@ -244,7 +244,7 @@ canvas imperatively from that state. React never renders the
 plan itself; it renders everything around it.
 
 ```text
-editor/                 Browser editor (React 19, TypeScript, Vite, Tailwind 3)
+editor/                 Browser editor (React 19, TypeScript, Vite, Tailwind 4)
   index.html            Page shell, theme bootstrap, font
   src/main.tsx          React entry point
   src/App.tsx           Canvas interaction, persistence, import/export
