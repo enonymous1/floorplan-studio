@@ -8,6 +8,7 @@ export type Tool =
 
 interface ToolDef {
   tool: Tool;
+  label: string;
   title: string;
   path: React.ReactNode;
 }
@@ -27,21 +28,25 @@ const iconProps = {
 const TOOLS: ToolDef[] = [
   {
     tool: 'select',
+    label: 'Select',
     title: 'Select & Move (V)',
     path: <path d="m4 4 7.07 17 2.51-7.39 7.39-2.51L4 4z" />,
   },
   {
     tool: 'wall',
+    label: 'Wall',
     title: 'Wall (W)',
     path: <line x1="3" y1="21" x2="21" y2="3" />,
   },
   {
     tool: 'rect',
+    label: 'Room',
     title: 'Room (R)',
     path: <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />,
   },
   {
     tool: 'door',
+    label: 'Door',
     title: 'Door/Opening (D)',
     path: (
       <>
@@ -53,11 +58,13 @@ const TOOLS: ToolDef[] = [
   },
   {
     tool: 'window',
+    label: 'Window',
     title: 'Window (I)',
     path: <path d="M2 12h20M12 2v20M2 12h20M12 2v20M5 2v20M19 2v20" />,
   },
   {
     tool: 'objects',
+    label: 'Objects',
     title: 'Place Object (O)',
     path: (
       <>
@@ -69,16 +76,19 @@ const TOOLS: ToolDef[] = [
   },
   {
     tool: 'label',
+    label: 'Label',
     title: 'Label (T)',
     path: <path d="M5 4h14M12 4v16M10 10h4" />,
   },
   {
     tool: 'dim',
+    label: 'Dimension',
     title: 'Dimension (M)',
     path: <path d="M5 12h14M5 12l4 4M5 12l4-4M19 12l-4 4M19 12l-4-4" />,
   },
   {
     tool: 'eraser',
+    label: 'Eraser',
     title: 'Eraser (E)',
     path: (
       <>
@@ -239,19 +249,22 @@ export interface ToolbarProps {
 }
 
 export function Toolbar(props: ToolbarProps) {
-  // 124px wide (mirrored in App.tsx margin and index.css): at the
-  // old 104px the Plan buttons had ~80px of inner width and
-  // "Export JSON" / "Export YAML" spilled past both button edges.
+  // 144px wide via --sidebar-w (index.css; 124px under 640px
+  // viewport, App.tsx margin mirrors the same variable). At
+  // 124px with the old global scrollbar-gutter the Plan buttons
+  // had 80px of inner width and their labels wrapped; labelled
+  // tool rows also fill the taller sidebar deliberately instead
+  // of a skinny icon column over a void (v3.0.2 screenshot).
   return (
     <div
       id="toolbar"
-      className="w-[124px] bg-gray-100 text-gray-900 dark:bg-gray-900 dark:text-white shadow-lg z-10 fixed left-0 top-0 bottom-0 flex flex-col overflow-hidden"
+      className="w-[var(--sidebar-w)] bg-gray-100 text-gray-900 dark:bg-gray-900 dark:text-white shadow-lg z-10 fixed left-0 top-0 bottom-0 flex flex-col overflow-hidden"
     >
       {/* Frozen header: title and theme button stay pinned while
           the tool list below scrolls at short viewport heights. */}
       <div
         id="toolbar-header"
-        className="shrink-0 w-full flex items-center justify-between gap-1 px-3 pt-3 pb-2 border-b border-gray-300 dark:border-gray-700"
+        className="shrink-0 w-full flex items-center justify-between gap-1 px-4 pt-3 pb-2 border-b border-gray-300 dark:border-gray-700"
       >
         <h1 className="text-lg font-bold text-indigo-600 dark:text-indigo-400">Tools</h1>
         <ThemeMenu mode={props.themeMode} onChange={props.onThemeMode} />
@@ -260,26 +273,27 @@ export function Toolbar(props: ToolbarProps) {
         id="toolbar-scroll"
         className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden p-3 flex flex-col items-center gap-2"
       >
-      {TOOLS.map(({ tool, title, path }) => (
+      {TOOLS.map(({ tool, label, title, path }) => (
         <button
           key={tool}
           type="button"
           id={`${tool}-tool`}
           title={title}
           aria-pressed={props.tool === tool}
-          className={`tool-btn p-3 rounded-lg hover:bg-indigo-500 transition-colors ${
+          className={`tool-btn row rounded-lg hover:bg-indigo-500 transition-colors ${
             props.tool === tool ? 'active' : ''
           }`}
           onClick={() => props.onTool(tool)}
         >
           <svg {...iconProps}>{path}</svg>
+          <span className="hidden min-[641px]:inline">{label}</span>
         </button>
       ))}
-      <div className="flex-1" />
+      <div className="flex-1 min-h-4" />
       <div className="w-full p-2 text-center border-t border-gray-300 dark:border-gray-700">
         <label
           htmlFor="show-dims-toggle"
-          className="flex flex-col items-center justify-center gap-1 text-xs cursor-pointer text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+          className="flex flex-col items-center justify-center gap-1 text-xs cursor-pointer whitespace-nowrap text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
         >
           <input
             type="checkbox"
@@ -288,7 +302,7 @@ export function Toolbar(props: ToolbarProps) {
             checked={props.showDimensions}
             onChange={(e) => props.onShowDimensions(e.target.checked)}
           />
-          <span className="text-[11px] leading-tight text-center">Show Dimensions</span>
+          <span className="text-xs leading-tight">Show Dimensions</span>
         </label>
       </div>
       <div className="w-full flex justify-center space-x-2 p-2 border-t border-gray-300 dark:border-gray-700">
@@ -324,7 +338,7 @@ export function Toolbar(props: ToolbarProps) {
         <button
           type="button"
           id="export-json-btn"
-          className="w-full px-2 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition-colors text-xs font-medium leading-tight text-center"
+          className="w-full px-2 py-2 rounded-lg whitespace-nowrap bg-indigo-600 hover:bg-indigo-500 text-white transition-colors text-xs font-medium leading-tight text-center"
           title="Download the plan as JSON (readable by the renderer)"
           onClick={props.onExportJson}
         >
@@ -333,7 +347,7 @@ export function Toolbar(props: ToolbarProps) {
         <button
           type="button"
           id="export-yaml-btn"
-          className="w-full px-2 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition-colors text-xs font-medium leading-tight text-center"
+          className="w-full px-2 py-2 rounded-lg whitespace-nowrap bg-indigo-600 hover:bg-indigo-500 text-white transition-colors text-xs font-medium leading-tight text-center"
           title="Download the plan as YAML (readable by the renderer)"
           onClick={props.onExportYaml}
         >
@@ -342,7 +356,7 @@ export function Toolbar(props: ToolbarProps) {
         <button
           type="button"
           id="import-btn"
-          className="w-full px-2 py-1.5 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-900 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-white transition-colors text-xs font-medium leading-tight text-center"
+          className="w-full px-2 py-2 rounded-lg whitespace-nowrap bg-gray-200 hover:bg-gray-300 text-gray-900 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-white transition-colors text-xs font-medium leading-tight text-center"
           title="Import a plan JSON file exported from this editor"
           onClick={props.onImport}
         >
@@ -351,7 +365,7 @@ export function Toolbar(props: ToolbarProps) {
         <button
           type="button"
           id="load-sample-btn"
-          className="w-full px-2 py-1.5 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-900 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-white transition-colors text-xs font-medium leading-tight text-center"
+          className="w-full px-2 py-2 rounded-lg whitespace-nowrap bg-gray-200 hover:bg-gray-300 text-gray-900 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-white transition-colors text-xs font-medium leading-tight text-center"
           title="Load the bundled sample plan (the house from examples/floor_plan.yaml)"
           onClick={props.onLoadSample}
         >

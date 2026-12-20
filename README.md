@@ -418,6 +418,8 @@ device emulation, not a real device.
 
 ![Theme menu open beside the frozen sidebar header, dark theme](docs/assets/editor-theme-menu-dark.png)
 
+![Editor, tall 938x982 viewport, dark theme](docs/assets/editor-tall-dark.png)
+
 | Mobile, dark (emulated) | Mobile, light (emulated) |
 | --- | --- |
 | ![Editor, mobile, dark theme](docs/assets/editor-mobile-dark.png) | ![Editor, mobile, light theme](docs/assets/editor-mobile-light.png) |

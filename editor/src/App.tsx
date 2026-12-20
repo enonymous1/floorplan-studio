@@ -254,8 +254,6 @@ export default function App() {
     const bh = Math.max(maxY - minY, 1);
     const fitScale = Math.min((vw - 2 * margin) / bw, (vh - 2 * margin) / bh);
     const newScale = Math.max(0.1, Math.min(5, Math.min(viewRef.current.scale, fitScale)));
-    container.scrollLeft = 0;
-    container.scrollTop = 0;
     viewRef.current = {
       scale: newScale,
       panX: vw / 2 - ((minX + maxX) / 2) * newScale,
@@ -268,13 +266,18 @@ export default function App() {
   // centred like a fresh load; with nothing restored, keep the
   // default view for drawing from scratch.
   useEffect(() => {
+    // The canvas exactly fills its container. It used to be
+    // sized container + 1000px in both axes inside an
+    // overflow-auto box, which forced permanent scrollbars and
+    // 1000px of dead scroll slack; pan/zoom are view-transform
+    // state, so no scroll headroom is needed (v3.0.2 bug,
+    // Justin's screenshot 2026-12-20).
     const resizeCanvas = () => {
       const canvas = canvasRef.current;
       const container = containerRef.current;
       if (!canvas || !container) return;
-      const buffer = 1000;
-      canvas.width = container.clientWidth + buffer;
-      canvas.height = container.clientHeight + buffer;
+      canvas.width = container.clientWidth;
+      canvas.height = container.clientHeight;
       draw();
     };
     resizeCanvas();
@@ -283,7 +286,14 @@ export default function App() {
       draw();
     }
     window.addEventListener('resize', resizeCanvas);
-    return () => window.removeEventListener('resize', resizeCanvas);
+    const observer = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(resizeCanvas)
+      : null;
+    if (observer && containerRef.current) observer.observe(containerRef.current);
+    return () => {
+      window.removeEventListener('resize', resizeCanvas);
+      observer?.disconnect();
+    };
     // Boot values are fixed for the life of the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draw, centerViewOnPlan]);
@@ -868,12 +878,12 @@ export default function App() {
         className="hidden"
         onChange={onImportFile}
       />
-      <div className="ml-[124px]">
+      <div className="ml-[var(--sidebar-w)]">
         <div ref={wrapperRef} className="flex flex-col relative">
           <div
             ref={containerRef}
             id="canvas-container"
-            className="w-full h-screen shrink-0 bg-gray-200 dark:bg-gray-700 overflow-auto"
+            className="w-full h-screen shrink-0 bg-gray-200 dark:bg-gray-700 overflow-hidden"
           >
             <canvas
               ref={canvasRef}

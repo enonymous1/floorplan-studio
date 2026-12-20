@@ -23,7 +23,7 @@ const manifest = JSON.parse(
 
 describe('README screenshot set', () => {
   test('every manifest shot exists and is a real PNG', () => {
-    expect(manifest.shots.length).toBeGreaterThanOrEqual(6);
+    expect(manifest.shots.length).toBeGreaterThanOrEqual(7);
     for (const shot of manifest.shots) {
       const path = join(assetsDir, shot.file);
       expect(existsSync(path), shot.file).toBe(true);
@@ -43,6 +43,7 @@ describe('README screenshot set', () => {
       'editor-mobile-light.png',
       'editor-object-library-dark.png',
       'editor-theme-menu-dark.png',
+      'editor-tall-dark.png',
     ]) {
       expect(files).toContain(expected);
     }

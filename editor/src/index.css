@@ -19,11 +19,29 @@ body {
   margin: 0;
 }
 
-/* Thin themed scrollbars, stable gutter, site-wide. */
+/* Thin themed scrollbars site-wide. The stable gutter is
+   scoped to the sidebar scroll region only: applied globally
+   it reserved space on body (a dead strip right of the canvas
+   scrollbar) and twice inside the sidebar (toolbar plus scroll
+   region), eating 20px of button width and wrapping the Plan
+   labels (v3.0.2, Justin's screenshot 2026-12-20). */
 * {
   scrollbar-width: thin;
-  scrollbar-gutter: stable;
   scrollbar-color: rgba(99, 102, 241, 0.55) transparent;
+}
+
+#toolbar-scroll {
+  scrollbar-gutter: stable;
+}
+
+:root {
+  --sidebar-w: 144px;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --sidebar-w: 124px;
+  }
 }
 
 *::-webkit-scrollbar {
@@ -41,7 +59,7 @@ body {
 }
 
 #toolbar {
-  width: 124px;
+  width: var(--sidebar-w);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 
@@ -60,6 +78,22 @@ body {
 
 .dark .tool-btn {
   color: #c7d2fe;
+}
+
+.tool-btn.row {
+  width: 100%;
+  height: 44px;
+  justify-content: flex-start;
+  padding: 0 12px;
+  gap: 12px;
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .tool-btn.row {
+    justify-content: center;
+    padding: 0;
+  }
 }
 
 .tool-btn.small {

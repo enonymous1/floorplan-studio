@@ -175,6 +175,55 @@ async function checkThemeMenu(page, label) {
     JSON.stringify(result));
 }
 
+// Regression guard for the v3.0.2 sidebar/scrollbar defects:
+// the canvas was container + 1000px inside an overflow-auto box
+// (permanent scrollbars, dead slack, a gutter strip right of
+// the scrollbar) and the global scrollbar-gutter ate 20px of
+// sidebar width so Plan labels wrapped. Assert exact-fit
+// canvas flush to the viewport edges, no phantom scroll area,
+// no page overflow, sidebar width equals canvas left offset,
+// and Plan labels on one line.
+async function checkLayout(page, label) {
+  const r = await page.evaluate(() => {
+    const c = document.getElementById('canvas-container');
+    const cv = document.getElementById('floorPlanCanvas');
+    const tb = document.getElementById('toolbar');
+    const cr = cv.getBoundingClientRect();
+    const buttons = ['export-json-btn', 'export-yaml-btn', 'import-btn', 'load-sample-btn']
+      .map((id) => {
+        const b = document.getElementById(id);
+        const range = document.createRange();
+        range.selectNodeContents(b);
+        return {
+          id,
+          lines: Math.round(range.getBoundingClientRect().height
+            / parseFloat(getComputedStyle(b).lineHeight)),
+        };
+      });
+    return {
+      docScrollW: document.documentElement.scrollWidth,
+      innerW: window.innerWidth,
+      innerH: window.innerHeight,
+      containerClient: [c.clientWidth, c.clientHeight],
+      containerScroll: [c.scrollWidth, c.scrollHeight],
+      canvasSize: [cv.width, cv.height],
+      canvasRect: [cr.left, cr.right, cr.bottom].map(Math.round),
+      toolbarRight: Math.round(tb.getBoundingClientRect().right),
+      buttons,
+    };
+  });
+  const ok = r.docScrollW <= r.innerW
+    && r.containerScroll[0] <= r.containerClient[0] + 1
+    && r.containerScroll[1] <= r.containerClient[1] + 1
+    && r.canvasSize[0] === r.containerClient[0]
+    && r.canvasSize[1] === r.containerClient[1]
+    && r.canvasRect[0] === r.toolbarRight
+    && r.canvasRect[1] === r.innerW
+    && r.canvasRect[2] === r.innerH
+    && r.buttons.every((b) => b.lines === 1);
+  check(`layout exact-fit, no phantom scroll (${label})`, ok, JSON.stringify(r));
+}
+
 async function autosavePlan(page) {
   const raw = await page.evaluate(() => localStorage.getItem('floorplan-autosave-v1'));
   return raw ? JSON.parse(raw) : null;
@@ -250,6 +299,7 @@ try {
   });
   plan = await autosavePlan(page);
   check('sample plan loaded', plan.rooms.length > 5, `${plan.rooms.length} rooms`);
+  await checkLayout(page, 'desktop 1440x900');
   await page.check('#show-dims-toggle');
   await page.waitForTimeout(250);
   const desktopInfo = {
@@ -327,13 +377,28 @@ try {
   // (Tools + theme button) must stay pinned and unclipped, and
   // the menu must still open whole. Plus Justin's viewport
   // shape (1876x1963 device px, about 938x982 CSS px).
-  for (const vp of [{ width: 1000, height: 480 }, { width: 938, height: 982 }]) {
+  for (const vp of [{ width: 1000, height: 480 }, { width: 938, height: 982 }, { width: 1876, height: 1963 }]) {
     const ctx = await browser.newContext({ viewport: vp, colorScheme: 'dark' });
     const vpage = await ctx.newPage();
     vpage.on('pageerror', (err) => pageErrors.push(String(err)));
     await vpage.goto(base);
     await vpage.waitForSelector('#floorPlanCanvas');
     await vpage.waitForTimeout(450);
+    await checkLayout(vpage, `${vp.width}x${vp.height}`);
+    if (vp.width === 938) {
+      await vpage.click('#load-sample-btn');
+      await vpage.waitForFunction(() => {
+        const raw = localStorage.getItem('floorplan-autosave-v1');
+        return raw && JSON.parse(raw).rooms.length > 5;
+      });
+      await vpage.waitForTimeout(250);
+      await shot(vpage, 'editor-tall-dark.png',
+        'Sample plan loaded, tall viewport', 'dark', {
+          device: 'Desktop Chrome (headless Chromium, emulated viewport)',
+          viewport: '938x982', deviceScaleFactor: 1, touch: false,
+          userAgent: await vpage.evaluate(() => navigator.userAgent),
+        });
+    }
     await vpage.evaluate(() => {
       const scroller = document.getElementById('toolbar-scroll');
       scroller.scrollTop = scroller.scrollHeight;

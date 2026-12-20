@@ -1,5 +1,32 @@
 # Changelog
 
+## 3.0.3 (2026-12-20)
+
+- **Sidebar proportions and scrollbar placement fixed.** The
+  canvas was sized 1000px larger than its container in both
+  axes inside a scrolling box, so the editor always showed
+  both scrollbars with 1000px of dead scroll slack; it now
+  exactly fills the area right of the sidebar (pan and zoom
+  are view-transform state and never needed the buffer), with
+  no scrollbars and no dead space at the edges. The themed
+  scrollbar gutter is scoped to the sidebar scroll region
+  instead of every element: globally it reserved a strip
+  right of the canvas scrollbar and ate 20px of sidebar
+  width, which is why the Plan button labels wrapped.
+- **Sidebar widened to 144px with labelled tool rows**
+  (124px and icon-only under a 640px viewport), so Plan
+  labels sit on one line and the tall-viewport sidebar reads
+  as deliberate sections instead of a skinny icon column over
+  a void. The frozen header and portalled theme menu from
+  3.0.2 are unchanged.
+- Browser-check now asserts the exact-fit layout (canvas
+  flush to the viewport edges, no phantom scroll area, no
+  page overflow, Plan labels single-line) at desktop, short,
+  narrow-tall, and 1876x1963 viewports, and the screenshot
+  set gains a tall-viewport shot.
+- Plan format v1, the schema, and the Python renderer are
+  unchanged.
+
 ## 3.0.2 (2026-12-20)
 
 - **Theme menu no longer clipped by the sidebar.** The
