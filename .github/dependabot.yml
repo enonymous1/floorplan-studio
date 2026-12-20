@@ -1,15 +1,35 @@
-# Keep the unpinned/lightly pinned dependencies moving safely.
+# Grouped monthly: one combined PR per ecosystem per month
+# instead of a drip of single-dependency PRs.
 version: 2
 updates:
   - package-ecosystem: pip
     directory: /renderer
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      pip:
+        patterns:
+          - "*"
   - package-ecosystem: npm
     directory: /editor
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      npm:
+        patterns:
+          - "*"
+    ignore:
+      # Tailwind 4 is a migration (CSS-first config, the
+      # @tailwind directives go away), not a bump. Hold major
+      # updates until that migration is chosen deliberately;
+      # minor and patch updates within 3.x still flow.
+      - dependency-name: tailwindcss
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      github-actions:
+        patterns:
+          - "*"

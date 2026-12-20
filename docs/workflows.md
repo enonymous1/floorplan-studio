@@ -26,9 +26,9 @@ Actions used:
 
 | Action | Vendor | Typical usage here |
 | --- | --- | --- |
-| [actions/checkout@v4](https://github.com/actions/checkout) | GitHub | Check out the repo at the triggering commit. |
-| [actions/setup-python@v5](https://github.com/actions/setup-python) | GitHub | Install the matrix Python version for renderer jobs. |
-| [actions/setup-node@v4](https://github.com/actions/setup-node) | GitHub | Install the matrix Node version, with npm caching keyed on `editor/package-lock.json`. |
+| [actions/checkout@v7](https://github.com/actions/checkout) | GitHub | Check out the repo at the triggering commit. |
+| [actions/setup-python@v7](https://github.com/actions/setup-python) | GitHub | Install the matrix Python version for renderer jobs. |
+| [actions/setup-node@v7](https://github.com/actions/setup-node) | GitHub | Install the matrix Node version, with npm caching keyed on `editor/package-lock.json`. |
 
 ## Pages (`.github/workflows/pages.yml`)
 
@@ -52,13 +52,15 @@ Actions used, in addition to checkout and setup-node above:
 
 | Action | Vendor | Typical usage here |
 | --- | --- | --- |
-| [actions/configure-pages@v5](https://github.com/actions/configure-pages) | GitHub | Read the Pages site configuration before upload. |
-| [actions/upload-pages-artifact@v3](https://github.com/actions/upload-pages-artifact) | GitHub | Package `editor/dist` as the Pages deployment artifact. |
-| [actions/deploy-pages@v4](https://github.com/actions/deploy-pages) | GitHub | Deploy the uploaded artifact to GitHub Pages. |
+| [actions/configure-pages@v6](https://github.com/actions/configure-pages) | GitHub | Read the Pages site configuration before upload. |
+| [actions/upload-pages-artifact@v5](https://github.com/actions/upload-pages-artifact) | GitHub | Package `editor/dist` as the Pages deployment artifact. |
+| [actions/deploy-pages@v5](https://github.com/actions/deploy-pages) | GitHub | Deploy the uploaded artifact to GitHub Pages. |
 
 ## Dependabot (`.github/dependabot.yml`)
 
-Weekly grouped update checks for pip (`renderer/`), npm
-(`editor/`), and GitHub Actions (repo root). Dependabot is a
-GitHub-native service, not a workflow; it opens pull requests
-that CI then gates.
+Grouped monthly update checks for pip (`renderer/`), npm
+(`editor/`), and GitHub Actions (repo root): one combined
+pull request per ecosystem per month. Tailwind major
+updates are ignored until the Tailwind 4 migration is
+chosen deliberately. Dependabot is a GitHub-native service,
+not a workflow; it opens pull requests that CI then gates.

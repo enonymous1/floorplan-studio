@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.0.6 (2026-12-20)
+
+- **Dependency bumps landed in one commit, Dependabot
+  grouped monthly.** GitHub Actions move to checkout v7,
+  setup-node v7, setup-python v7, configure-pages v6,
+  upload-pages-artifact v5, and deploy-pages v5 (the last
+  had no Dependabot PR; v5 is its current major and the
+  inputs used here are unchanged). Editor dev dependencies:
+  postcss 8.5.35 and autoprefixer 10.7.1. Tailwind stays
+  3.4.17: version 4 is a CSS-first migration, not a bump,
+  and Dependabot now ignores tailwindcss major updates
+  until that migration is chosen deliberately. Dependabot
+  switches from weekly ungrouped to one combined PR per
+  ecosystem (pip, npm, GitHub Actions) per month.
+- Plan format v1, the schema, and the Python renderer are
+  unchanged.
+
 ## 3.0.5 (2026-12-20)
 
 - **Door and window dimension tags are smaller and
