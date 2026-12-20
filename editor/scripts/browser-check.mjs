@@ -463,6 +463,36 @@ try {
     check('wall label double-click edit applies',
       wall && Math.abs(Math.abs(wall.pos[1][0] - wall.pos[0][0]) - 20) < 0.01,
       JSON.stringify(wall));
+
+    // Door/window tags are smaller and object-coloured since
+    // v3.0.5; their edit hit boxes must still sit on the
+    // painted labels. Window tag on the Bedroom 3 north wall,
+    // then a vertical door tag (Great Room to Master Bedroom).
+    await dpage.mouse.dblclick(dbox.x + 101, dbox.y + 295);
+    await dpage.waitForSelector('#dimension-editor');
+    const windowValue = await dpage.inputValue('#dimension-editor');
+    await dpage.fill('#dimension-editor', '5');
+    await dpage.keyboard.press('Enter');
+    await dpage.waitForTimeout(200);
+    plan = await autosavePlan(dpage);
+    const windowLengths = plan.rooms.flatMap((r) => (r.windows ?? []).map(
+      (w) => Math.hypot(w.pos[1][0] - w.pos[0][0], w.pos[1][1] - w.pos[0][1])));
+    check('window tag double-click edit applies',
+      windowValue === '4.00' && windowLengths.some((l) => Math.abs(l - 5) < 0.01),
+      `${windowValue} ${JSON.stringify(windowLengths)}`);
+
+    await dpage.mouse.dblclick(dbox.x + 341, dbox.y + 566);
+    await dpage.waitForSelector('#dimension-editor');
+    const doorValue = await dpage.inputValue('#dimension-editor');
+    await dpage.fill('#dimension-editor', '3.5');
+    await dpage.keyboard.press('Enter');
+    await dpage.waitForTimeout(200);
+    plan = await autosavePlan(dpage);
+    const doorLengths = plan.rooms.flatMap((r) => (r.doors ?? []).map(
+      (d) => Math.hypot(d.pos[1][0] - d.pos[0][0], d.pos[1][1] - d.pos[0][1])));
+    check('vertical door tag double-click edit applies',
+      doorValue === '3.00' && doorLengths.some((l) => Math.abs(l - 3.5) < 0.01),
+      `${doorValue} ${JSON.stringify(doorLengths)}`);
     await dctx.close();
   }
 

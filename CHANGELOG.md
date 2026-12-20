@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.0.5 (2026-12-20)
+
+- **Door and window dimension tags are smaller and
+  colour-coded.** With Show Dimensions on, door tags render at
+  11px in the door colour family and window tags at 11px in
+  the window colour, while room pairs, wall lengths, and
+  dimension-tool labels stay primary at 14px in the dimension
+  colour, so a 3.00' tag reads as door or window at a glance.
+  Light-theme tag shades are darkened for small-text contrast
+  (door #b91c1c, window #155e75 on the light canvas). A
+  selected door or window tag takes the selection colour at
+  the same secondary size. Edit hit boxes centre on the
+  smaller painted labels, vertical tags included, and
+  browser-check double-click edits a window tag and a
+  vertical door tag to prove it.
+- Plan format v1, the schema, and the Python renderer are
+  unchanged.
+
 ## 3.0.4 (2026-12-20)
 
 - **Dimension labels no longer double.** A dimension object

@@ -25,6 +25,11 @@ export interface CanvasPalette {
   door: string;
   doorLeaf: string;
   doorArc: string;
+  // Dimension tag colours for doors/windows: same family as
+  // the object, darkened in the light palette where the raw
+  // stroke colour is too faint for small text.
+  doorDimension: string;
+  windowDimension: string;
   label: string;
   dimension: string;
   selection: string;
@@ -46,6 +51,8 @@ export const DARK_PALETTE: CanvasPalette = {
   door: 'rgba(252, 165, 165, 0.8)',
   doorLeaf: '#fca5a5',
   doorArc: 'rgba(252, 165, 165, 0.7)',
+  doorDimension: '#fca5a5',
+  windowDimension: '#67e8f9',
   label: 'white',
   dimension: '#fcd34d',
   selection: '#34d399',
@@ -66,6 +73,8 @@ export const LIGHT_PALETTE: CanvasPalette = {
   door: 'rgba(220, 38, 38, 0.65)',
   doorLeaf: '#dc2626',
   doorArc: 'rgba(220, 38, 38, 0.55)',
+  doorDimension: '#b91c1c',
+  windowDimension: '#155e75',
   label: '#111827',
   dimension: '#b45309',
   selection: '#059669',
@@ -107,6 +116,36 @@ export interface Scene {
 }
 
 type Ctx = CanvasRenderingContext2D;
+
+// Dimension label hierarchy, in screen px (divided by view
+// scale at paint time): room pairs, wall lengths, and
+// dimension-tool labels are primary; door and window tags are
+// secondary, smaller and coloured to match the object they
+// measure so a 3.00' tag reads as door or window at a glance.
+export const PRIMARY_DIMENSION_FONT_PX = 14;
+export const SECONDARY_DIMENSION_FONT_PX = 11;
+
+interface SegmentLabelStyle {
+  color: string;
+  fontPx: number;
+}
+
+function segmentLabelStyle(
+  type: 'wall' | 'door' | 'window', palette: CanvasPalette, selected: boolean,
+): SegmentLabelStyle {
+  if (type === 'door' || type === 'window') {
+    return {
+      color: selected
+        ? palette.selection
+        : type === 'door' ? palette.doorDimension : palette.windowDimension,
+      fontPx: SECONDARY_DIMENSION_FONT_PX,
+    };
+  }
+  return {
+    color: selected ? palette.selection : palette.dimension,
+    fontPx: PRIMARY_DIMENSION_FONT_PX,
+  };
+}
 
 function drawGrid(ctx: Ctx, scene: Scene): void {
   // Grid in world coordinates. The context has already been
@@ -160,9 +199,10 @@ export function drawScene(ctx: Ctx, scene: Scene): DimensionHitBox[] {
       // and label in drawObject, so including it in this overlay
       // painted every dimension label twice, slightly offset.
       if (obj.type === 'wall' || obj.type === 'door' || obj.type === 'window') {
+        const style = segmentLabelStyle(obj.type, scene.palette, scene.selected === obj);
         ctx.save();
         drawDimensionText(ctx, scene, hitBoxes, obj.x1, obj.y1, obj.x2, obj.y2,
-          scene.palette.dimension, obj, 'length');
+          style.color, obj, 'length', style.fontPx);
         ctx.restore();
       } else if (obj.type === 'rect' || obj.type === 'stairs') {
         drawDimensionPair(ctx, scene, hitBoxes, obj, scene.palette.dimension);
@@ -227,8 +267,14 @@ function drawPreview(ctx: Ctx, preview: DrawPreview, scene: Scene): void {
     ctx.stroke();
     ctx.save();
     ctx.setLineDash([]);
+    // Preview tags follow the same hierarchy as committed
+    // labels: door/window smaller in the object colour, wall
+    // primary in the preview colour.
+    const style = preview.tool === 'door' || preview.tool === 'window'
+      ? segmentLabelStyle(preview.tool, scene.palette, false)
+      : { color: scene.palette.preview, fontPx: PRIMARY_DIMENSION_FONT_PX };
     drawDimensionText(ctx, scene, [], preview.startX, preview.startY, currentX, currentY,
-      scene.palette.preview, null, null);
+      style.color, null, null, style.fontPx);
     ctx.restore();
   }
   ctx.setLineDash([]);
@@ -542,9 +588,10 @@ function drawSelectionDetails(
     // dimension was selected with Show Dimensions off.
     drawResizeHandles(ctx, obj, scene);
   } else if (obj.type === 'wall' || obj.type === 'door' || obj.type === 'window') {
+    const style = segmentLabelStyle(obj.type, scene.palette, true);
     ctx.save();
     drawDimensionText(ctx, scene, hitBoxes, obj.x1, obj.y1, obj.x2, obj.y2,
-      scene.palette.selection, obj, 'length');
+      style.color, obj, 'length', style.fontPx);
     ctx.restore();
     drawResizeHandles(ctx, obj, scene);
   } else if (obj.type === 'rect' || obj.type === 'stairs' || obj.type === 'road') {
@@ -701,38 +748,46 @@ function drawDimensionText(
   x1: number, y1: number, x2: number, y2: number,
   color: string, object: EditorObject | null,
   type: 'length' | 'width' | 'height' | null,
+  fontPx: number = PRIMARY_DIMENSION_FONT_PX,
 ): void {
   const { scale } = scene.view;
   const dist = Math.hypot(x2 - x1, y2 - y1);
   if (dist === 0 && !object) return;
   const text = `${(dist / PIXELS_PER_FOOT).toFixed(2)}'`;
+  const fontSize = fontPx / scale;
   ctx.fillStyle = color;
-  ctx.font = `${14 / scale}px Inter`;
+  ctx.font = `${fontSize}px Inter`;
   ctx.textAlign = 'center';
 
-  const finalMidX = (x1 + x2) / 2;
-  const finalMidY = (y1 + y2) / 2;
-  const finalAngle = Math.atan2(y2 - y1, x2 - x1);
-  const finalBaseline: CanvasTextBaseline = 'bottom';
-  const finalYOffset = -8 / scale;
-  const hitboxY = finalMidY + finalYOffset - 14 / scale / 2;
+  const midX = (x1 + x2) / 2;
+  const midY = (y1 + y2) / 2;
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const labelAngle = angle > Math.PI / 2 || angle < -Math.PI / 2
+    ? angle + Math.PI : angle;
+  // Baseline sits just clear of the segment; secondary tags
+  // sit closer, in proportion to their smaller font.
+  const yOffset = -(fontPx - 6) / scale;
 
-  ctx.textBaseline = finalBaseline;
+  ctx.textBaseline = 'bottom';
   ctx.save();
-  ctx.translate(finalMidX, finalMidY);
-  ctx.rotate(finalAngle > Math.PI / 2 || finalAngle < -Math.PI / 2
-    ? finalAngle + Math.PI : finalAngle);
-  ctx.fillText(text, 0, finalYOffset);
+  ctx.translate(midX, midY);
+  ctx.rotate(labelAngle);
+  ctx.fillText(text, 0, yOffset);
 
   if (object && type && (scene.showAllDimensions || scene.selected === object)) {
+    // Hit box centred on the painted label: centre offset in
+    // the label's rotated frame, rotated back into world space
+    // so vertical door/window tags stay editable where they
+    // paint (the old box offset in world Y only).
+    const centreOffset = yOffset - fontSize / 2;
     hitBoxes.push({
       object,
       type,
-      x: finalMidX,
-      y: hitboxY,
+      x: midX - Math.sin(labelAngle) * centreOffset,
+      y: midY + Math.cos(labelAngle) * centreOffset,
       width: ctx.measureText(text).width,
-      height: 14 / scale,
-      angle: finalAngle,
+      height: fontSize + 2 / scale,
+      angle: labelAngle,
     });
   }
   ctx.restore();

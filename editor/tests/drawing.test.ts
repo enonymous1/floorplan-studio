@@ -6,18 +6,24 @@
 // room-centred pair renders as width x height. Pixel appearance
 // itself is verified by browser-check screenshots.
 import { describe, expect, test } from 'vitest';
-import { DARK_PALETTE, drawObject, drawScene } from '../src/drawing';
+import {
+  DARK_PALETTE, LIGHT_PALETTE, PRIMARY_DIMENSION_FONT_PX,
+  SECONDARY_DIMENSION_FONT_PX, drawObject, drawScene,
+} from '../src/drawing';
 import type { Scene } from '../src/drawing';
-import type { DimObject, DoorObject, RoomObject } from '../src/plan';
+import type {
+  DimObject, DoorObject, RoomObject, WallObject, WindowObject,
+} from '../src/plan';
 
 interface Recorded {
   arcs: number;
   lineTos: [number, number][];
   fillTexts: { text: string; x: number; y: number }[];
+  textStyles: { text: string; fillStyle: unknown; font: string }[];
 }
 
 function stubCtx(): { ctx: CanvasRenderingContext2D; recorded: Recorded } {
-  const recorded: Recorded = { arcs: 0, lineTos: [], fillTexts: [] };
+  const recorded: Recorded = { arcs: 0, lineTos: [], fillTexts: [], textStyles: [] };
   const stub = {
     canvas: { width: 800, height: 600 },
     clearRect() {},
@@ -38,6 +44,11 @@ function stubCtx(): { ctx: CanvasRenderingContext2D; recorded: Recorded } {
     measureText(text: string) { return { width: text.length * 8 }; },
     fillText(text: string, x: number, y: number) {
       recorded.fillTexts.push({ text, x, y });
+      recorded.textStyles.push({
+        text,
+        fillStyle: (stub as { fillStyle?: unknown }).fillStyle,
+        font: (stub as { font?: string }).font ?? '',
+      });
     },
   };
   return { ctx: stub as unknown as CanvasRenderingContext2D, recorded };
@@ -205,5 +216,68 @@ describe('room dimension pair', () => {
       objects: [bedroom], selected: bedroom, showAllDimensions: true,
     }));
     expect(recorded.fillTexts.filter((f) => f.text.includes('×'))).toHaveLength(1);
+  });
+});
+
+describe('door/window dimension tags', () => {
+  const door: DoorObject = {
+    type: 'door', x1: 0, y1: 0, x2: 60, y2: 0,
+    swingDirection: 1, hingeAtStart: true, swing: 'in',
+  };
+  const win: WindowObject = { type: 'window', x1: 0, y1: 100, x2: 80, y2: 100 };
+  const wall: WallObject = { type: 'wall', x1: 0, y1: 200, x2: 200, y2: 200 };
+
+  for (const [name, palette] of [['dark', DARK_PALETTE], ['light', LIGHT_PALETTE]] as const) {
+    test(`${name}: door/window tags smaller and object-coloured, wall primary`, () => {
+      const { ctx, recorded } = stubCtx();
+      drawScene(ctx, scene({
+        objects: [door, win, wall], showAllDimensions: true, palette,
+      }));
+      const styleOf = (text: string) => recorded.textStyles.find((s) => s.text === text);
+      expect(styleOf("3.00'")).toMatchObject({
+        fillStyle: palette.doorDimension,
+        font: `${SECONDARY_DIMENSION_FONT_PX}px Inter`,
+      });
+      expect(styleOf("4.00'")).toMatchObject({
+        fillStyle: palette.windowDimension,
+        font: `${SECONDARY_DIMENSION_FONT_PX}px Inter`,
+      });
+      expect(styleOf("10.00'")).toMatchObject({
+        fillStyle: palette.dimension,
+        font: `${PRIMARY_DIMENSION_FONT_PX}px Inter`,
+      });
+      expect(SECONDARY_DIMENSION_FONT_PX).toBeLessThan(PRIMARY_DIMENSION_FONT_PX);
+    });
+  }
+
+  test('selected door tag takes selection colour, stays secondary size, painted once', () => {
+    for (const showAllDimensions of [false, true]) {
+      const { ctx, recorded } = stubCtx();
+      const hitBoxes = drawScene(ctx, scene({
+        objects: [door], selected: door, showAllDimensions,
+      }));
+      const tags = recorded.textStyles.filter((s) => s.text === "3.00'");
+      expect(tags).toHaveLength(1);
+      expect(tags[0]).toMatchObject({
+        fillStyle: DARK_PALETTE.selection,
+        font: `${SECONDARY_DIMENSION_FONT_PX}px Inter`,
+      });
+      expect(hitBoxes).toHaveLength(1);
+      expect(hitBoxes[0]!.height).toBe(SECONDARY_DIMENSION_FONT_PX + 2);
+    }
+  });
+
+  test('vertical window tag hit box centres on the rotated label', () => {
+    const vertical: WindowObject = { type: 'window', x1: 0, y1: 0, x2: 0, y2: 80 };
+    const { ctx } = stubCtx();
+    const hitBoxes = drawScene(ctx, scene({
+      objects: [vertical], showAllDimensions: true,
+    }));
+    expect(hitBoxes).toHaveLength(1);
+    // Label baseline 5px beside the segment, centre half a
+    // secondary font further: x = 5 + 11/2, y at the midpoint.
+    expect(hitBoxes[0]!.x).toBeCloseTo(10.5);
+    expect(hitBoxes[0]!.y).toBeCloseTo(40);
+    expect(hitBoxes[0]!.angle).toBeCloseTo(Math.PI / 2);
   });
 });
